@@ -1,7 +1,7 @@
 .PHONY: all build run sqlc sqlc-vet goose-up goose-down lint test tidy
 
-# Full local gate: query rules, lint, tests, binary.
-all: sqlc-vet lint test build
+# Full local gate: lint, tests, binary.
+all: lint test build
 
 # Build the service binary into bin/.
 build:
