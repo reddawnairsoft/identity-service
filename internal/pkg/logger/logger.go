@@ -1,4 +1,3 @@
-// Package logger builds the structured logger shared by every component.
 package logger
 
 import (

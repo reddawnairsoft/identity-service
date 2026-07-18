@@ -1,4 +1,3 @@
-// Package main assembles the dependency graph and runs the process.
 package main
 
 import (

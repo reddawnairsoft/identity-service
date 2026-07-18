@@ -1,4 +1,3 @@
-// Package config exposes the environment-driven settings of the process.
 package config
 
 import (
