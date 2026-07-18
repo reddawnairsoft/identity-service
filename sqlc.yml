@@ -1,0 +1,26 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "migrations"
+    queries: "internal/gateways/repository/queries"
+    gen:
+      go:
+        package: "sqlc"
+        out: "internal/gateways/repository/sqlc"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_interface: true
+    rules:
+      - no-delete
+      - no-truncate
+rules:
+  # Rows are never removed physically; deactivation is done with the active flag.
+  - name: no-delete
+    message: "DELETE is forbidden: deactivate rows with the active flag instead"
+    rule: |
+      query.sql.matches("(?i)\\bDELETE\\s+FROM\\b")
+  # Wiping a whole table bypasses the same soft-deletion rule.
+  - name: no-truncate
+    message: "TRUNCATE is forbidden: deactivate rows with the active flag instead"
+    rule: |
+      query.sql.matches("(?i)\\bTRUNCATE\\b")

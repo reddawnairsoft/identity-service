@@ -1,0 +1,30 @@
+# Binaries
+/bin/
+*.exe
+*.out
+.coverage.out
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Go
+vendor/
+
+# codegraph
+.codegraph
+
+# OH MY GOD, CATCH THE VIBECODER!!!1
+CLAUDE.md
+AGENTS.md
+
+# docs/
+docs/
+
+# NOTE: sqlc-generated code is intentionally NOT ignored — it is committed.
