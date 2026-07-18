@@ -4,7 +4,6 @@ go 1.26
 
 require (
 	github.com/caarlos0/env/v11 v11.4.1
-	github.com/reddawnairsoft/api-proto v0.0.1
 	go.uber.org/fx v1.24.0
 	google.golang.org/grpc v1.82.1
 )
