@@ -1,0 +1,3 @@
+FROM kukymbr/goose-docker:3.24.0
+
+COPY ./migrations /migrations

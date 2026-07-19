@@ -9,9 +9,8 @@ gRPC-only сервис, схема БД `identity`.
 ## Требования
 
 - Go 1.26+
-- PostgreSQL
-- [sqlc](https://sqlc.dev), [goose](https://github.com/pressly/goose),
-  [golangci-lint](https://golangci-lint.run)
+- Docker (PostgreSQL и goose поднимаются контейнерами)
+- [sqlc](https://sqlc.dev), [golangci-lint](https://golangci-lint.run)
 
 ## Конфигурация (env)
 
@@ -30,8 +29,19 @@ gRPC-only сервис, схема БД `identity`.
 ## Команды
 
 ```bash
+make db-up      # поднять локальный PostgreSQL и накатить миграции
+make db-down    # остановить БД, данные сохранить
+make db-reset   # снести БД вместе с данными и поднять заново
+
+make goose-up      # накатить миграции
+make goose-down    # откатить последнюю
+make goose-status  # что применено
+make goose-create NAME=add_something  # создать миграцию
+
 make sqlc       # генерация кода доступа к данным
-make goose-up   # применение миграций
 make run        # запуск сервиса
-make lint test  # линт и тесты
+make all        # линт, тесты, сборка
 ```
+
+goose и PostgreSQL запускаются в Docker — локально устанавливать их не нужно.
+Требуется только работающий Docker.
