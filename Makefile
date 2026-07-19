@@ -1,5 +1,5 @@
 .PHONY: all build run sqlc sqlc-vet db-up db-down db-reset \
-        goose-up goose-down goose-status goose-create lint test tidy
+        goose-up goose-down goose-status goose-create mocks lint test tidy
 
 COMPOSE := docker compose -f docker/docker-compose.dev.yaml
 GOOSE   := $(COMPOSE) run --rm --entrypoint goose identity_goose -dir=/migrations
@@ -51,6 +51,10 @@ goose-status:
 # Scaffold a new migration (usage: make goose-create NAME=add_something).
 goose-create:
 	$(GOOSE) create $(NAME) sql
+
+# Regenerate interface mocks.
+mocks:
+	go generate ./...
 
 # Run linters.
 lint:
