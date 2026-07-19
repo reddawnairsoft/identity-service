@@ -24,11 +24,11 @@ func TestRoleNumbersMatchTheContract(t *testing.T) {
 func TestNewRole(t *testing.T) {
 	t.Parallel()
 
-	role, err := model.NewRole(int(identityv1.Role_ROLE_ADMIN))
+	role, err := model.NewRole(int32(identityv1.Role_ROLE_ADMIN))
 	require.NoError(t, err)
 	assert.Equal(t, model.RoleAdmin, role)
 
-	for _, raw := range []int{0, -1, 4, 99} {
+	for _, raw := range []int32{0, -1, 4, 99} {
 		role, err = model.NewRole(raw)
 
 		require.ErrorIs(t, err, model.ErrInvalidRole)

@@ -1,8 +1,13 @@
-.PHONY: all build run sqlc sqlc-vet db-up db-down db-reset \
+.PHONY: all build run require-env sqlc sqlc-vet db-up db-down db-reset \
         goose-up goose-down goose-status goose-create mocks lint test tidy
 
 COMPOSE := docker compose -f docker/docker-compose.dev.yaml
 GOOSE   := $(COMPOSE) run --rm --entrypoint goose identity_goose -dir=/migrations
+
+# Local settings live in .env, which is untracked. Create it from .env.example.
+# Values already present in the environment win over the file.
+-include .env
+export
 
 # Full local gate: lint, tests, binary.
 all: lint test build
@@ -11,9 +16,17 @@ all: lint test build
 build:
 	go build -o bin/service ./cmd/service
 
-# Run the service from source.
-run:
+# Run the service from source against the local stack.
+run: require-env
 	go run ./cmd/service
+
+# Fail with an instruction rather than a wall of missing-variable errors.
+require-env:
+	@test -f .env || { \
+		echo "no .env found; copy the example and fill it in:"; \
+		echo "  cp .env.example .env"; \
+		exit 1; \
+	}
 
 # Generate type-safe database access code from SQL queries.
 sqlc:
