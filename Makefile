@@ -1,4 +1,8 @@
-.PHONY: all build run sqlc sqlc-vet goose-up goose-down lint test tidy
+.PHONY: all build run sqlc sqlc-vet db-up db-down db-reset \
+        goose-up goose-down goose-status goose-create lint test tidy
+
+COMPOSE := docker compose -f docker/docker-compose.dev.yaml
+GOOSE   := $(COMPOSE) run --rm --entrypoint goose identity_goose -dir=/migrations
 
 # Full local gate: lint, tests, binary.
 all: lint test build
@@ -19,13 +23,34 @@ sqlc:
 sqlc-vet:
 	sqlc vet
 
+# Start the local database and apply migrations.
+db-up:
+	$(COMPOSE) up -d
+
+# Stop the local database, keeping its data.
+db-down:
+	$(COMPOSE) down
+
+# Wipe the local database and rebuild it from scratch.
+db-reset:
+	$(COMPOSE) down -v
+	$(COMPOSE) up -d
+
 # Apply pending database migrations.
 goose-up:
-	goose -dir migrations postgres "$(DATABASE_DSN)" up
+	$(GOOSE) up
 
 # Roll back the most recent database migration.
 goose-down:
-	goose -dir migrations postgres "$(DATABASE_DSN)" down
+	$(GOOSE) down
+
+# Show which migrations have been applied.
+goose-status:
+	$(GOOSE) status
+
+# Scaffold a new migration (usage: make goose-create NAME=add_something).
+goose-create:
+	$(GOOSE) create $(NAME) sql
 
 # Run linters.
 lint:
