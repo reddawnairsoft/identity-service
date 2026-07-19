@@ -14,7 +14,7 @@ CREATE TABLE members (
     updated_at          TIMESTAMPTZ NOT NULL,
     deactivated_at      TIMESTAMPTZ NULL,
     qualified_until     TIMESTAMPTZ NULL,
-    CONSTRAINT members_active_has_callsign CHECK (active = false OR callsign IS NOT NULL),
+    CONSTRAINT members_active_has_callsign CHECK (active = (callsign IS NOT NULL)),
     CONSTRAINT members_callsign_pair CHECK ((callsign IS NULL) = (callsign_normalized IS NULL))
 );
 -- +goose StatementEnd
