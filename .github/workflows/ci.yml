@@ -8,8 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: build, lint, test
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,12 +18,32 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: build
-        run: go build ./...
+      - run: go build ./...
 
-      - name: test
-        run: go test -race ./...
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - run: go test -race ./...
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Pin the same version used locally: a mismatch turns "green here, red
+      # there" into a routine occurrence. Bump both together.
       - uses: golangci/golangci-lint-action@v8
         with:
           version: v2.12.2
