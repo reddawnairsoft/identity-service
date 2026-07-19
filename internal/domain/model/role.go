@@ -3,8 +3,8 @@ package model
 import "fmt"
 
 // Role is an access level. Values mirror identity.v1.Role and the smallint
-// stored in the registry, so conversion between the three is a plain cast.
-type Role int
+// stored in the registry; the width matches storage so no narrowing is needed.
+type Role int16
 
 const (
 	// RoleUnknown is the zero value and is never assigned deliberately.
@@ -19,13 +19,17 @@ const (
 
 // NewRole converts a raw number into an access level, refusing anything outside
 // the defined set.
-func NewRole(raw int) (Role, error) {
-	role := Role(raw)
-	if !role.IsKnown() {
+func NewRole(raw int32) (Role, error) {
+	switch raw {
+	case int32(RoleUser):
+		return RoleUser, nil
+	case int32(RoleAdmin):
+		return RoleAdmin, nil
+	case int32(RoleCreator):
+		return RoleCreator, nil
+	default:
 		return RoleUnknown, fmt.Errorf("%w: %d", ErrInvalidRole, raw)
 	}
-
-	return role, nil
 }
 
 // IsAssignable reports whether the role may be granted through the registry.

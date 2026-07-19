@@ -1,0 +1,5 @@
+Task 2: complete (generate.go + mocks/querier.go, 15 Querier methods mocked)
+Task 3: complete (member mapper + error translation, 11 tests)
+Task 4+5: complete (member repository reads+writes, 25 tests)
+Task 6: complete (chat repository, 13 tests)
+Task 7: complete (pool + repositories wired into fx, Ping on start)

@@ -1,0 +1,87 @@
+package chat
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/reddawnairsoft/identity-service/internal/domain/model"
+	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
+	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/sql"
+)
+
+var _ repository.ChatRepository = (*Repository)(nil)
+
+// Repository stores the single bound chat in PostgreSQL.
+type Repository struct {
+	queries sql.Querier
+}
+
+// NewRepository builds a repository over a connection pool.
+func NewRepository(db *pgxpool.Pool) *Repository {
+	return &Repository{queries: sql.New(db)}
+}
+
+// NewTestRepository builds a repository over a prepared query set, which makes
+// the behaviour observable without a database.
+func NewTestRepository(queries sql.Querier) *Repository {
+	return &Repository{queries: queries}
+}
+
+// Bind writes the chat to bind, replacing whatever was stored before and
+// dropping the topic thread, which belonged to the previous chat.
+func (r *Repository) Bind(ctx context.Context, boundChat model.Chat) (model.Chat, error) {
+	row, err := r.queries.BindChat(ctx, sql.BindChatParams{
+		TelegramID: boundChat.TelegramID,
+		ChatType:   boundChat.ChatType,
+		Title:      boundChat.Title,
+		CreatedAt:  time.Now(),
+	})
+	if err != nil {
+		return model.Chat{}, translate(err)
+	}
+
+	return toDomain(row), nil
+}
+
+// GetBound returns the currently bound chat.
+func (r *Repository) GetBound(ctx context.Context) (model.Chat, error) {
+	row, err := r.queries.GetBoundChat(ctx)
+	if err != nil {
+		return model.Chat{}, translate(err)
+	}
+
+	return toDomain(row), nil
+}
+
+// Unbind releases the binding and reports how many chats it touched. The row
+// stays behind so that rebinding reuses it.
+func (r *Repository) Unbind(ctx context.Context) (int64, error) {
+	count, err := r.queries.UnbindChat(ctx)
+	if err != nil {
+		return 0, translate(err)
+	}
+
+	return count, nil
+}
+
+// SetThread stores the topic thread to post into.
+func (r *Repository) SetThread(ctx context.Context, threadID int64) (model.Chat, error) {
+	row, err := r.queries.SetThread(ctx, &threadID)
+	if err != nil {
+		return model.Chat{}, translate(err)
+	}
+
+	return toDomain(row), nil
+}
+
+// ClearThread drops the stored topic thread.
+func (r *Repository) ClearThread(ctx context.Context) (model.Chat, error) {
+	row, err := r.queries.ClearThread(ctx)
+	if err != nil {
+		return model.Chat{}, translate(err)
+	}
+
+	return toDomain(row), nil
+}
