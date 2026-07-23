@@ -14,10 +14,16 @@ import (
 	grpchealth "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
 
+	identityv1 "github.com/reddawnairsoft/api-proto/domain/identity/v1"
+
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
+	appgrpc "github.com/reddawnairsoft/identity-service/internal/gateways/grpc"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/chat"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/member"
 	"github.com/reddawnairsoft/identity-service/internal/pkg/logger"
+	"github.com/reddawnairsoft/identity-service/internal/usecase/member/get"
+	getbycallsign "github.com/reddawnairsoft/identity-service/internal/usecase/member/get_by_callsign"
+	"github.com/reddawnairsoft/identity-service/internal/usecase/member/list"
 	"github.com/reddawnairsoft/identity-service/pkg/config"
 )
 
@@ -29,6 +35,10 @@ func main() {
 			newDB,
 			newMemberRepository,
 			newChatRepository,
+			newGetMemberUsecase,
+			newGetMemberByCallsignUsecase,
+			newListMembersUsecase,
+			newIdentityService,
 			newGRPCServer,
 		),
 		fx.WithLogger(newFxLogger),
@@ -91,12 +101,44 @@ func newChatRepository(db *pgxpool.Pool) repository.ChatRepository {
 	return chat.NewRepository(db)
 }
 
+// newGetMemberUsecase builds the lookup by Telegram identity.
+func newGetMemberUsecase(members repository.MemberRepository) *get.Usecase {
+	return get.NewUsecase(members)
+}
+
+// newGetMemberByCallsignUsecase builds the lookup by call sign.
+func newGetMemberByCallsignUsecase(members repository.MemberRepository) *getbycallsign.Usecase {
+	return getbycallsign.NewUsecase(members)
+}
+
+// newListMembersUsecase builds the listing, carrying the creator identity from
+// trusted configuration.
+func newListMembersUsecase(members repository.MemberRepository, cfg *config.Config) *list.Usecase {
+	return list.NewUsecase(members, cfg.CreatorID)
+}
+
+// newIdentityService assembles the gRPC surface over the read usecases.
+func newIdentityService(
+	log *slog.Logger,
+	getMember *get.Usecase,
+	getMemberByCallsign *getbycallsign.Usecase,
+	listMembers *list.Usecase,
+) *appgrpc.IdentityService {
+	return appgrpc.NewIdentityService(log, getMember, getMemberByCallsign, listMembers)
+}
+
 // newGRPCServer builds the server, exposes health and reflection, and binds its
 // listener to the container lifecycle so shutdown drains in-flight calls.
-func newGRPCServer(lc fx.Lifecycle, cfg *config.Config, log *slog.Logger) *grpc.Server {
+func newGRPCServer(
+	lc fx.Lifecycle,
+	cfg *config.Config,
+	log *slog.Logger,
+	svc *appgrpc.IdentityService,
+) *grpc.Server {
 	server := grpc.NewServer()
 	healthServer := health.NewServer()
 
+	identityv1.RegisterIdentityServiceServer(server, svc)
 	grpchealth.RegisterHealthServer(server, healthServer)
 	reflection.Register(server)
 
