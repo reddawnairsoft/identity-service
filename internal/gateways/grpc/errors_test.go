@@ -9,8 +9,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
+	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
+	"github.com/reddawnairsoft/identity-service/internal/usecase/member/deactivate"
+	"github.com/reddawnairsoft/identity-service/internal/usecase/member/register"
+	setrole "github.com/reddawnairsoft/identity-service/internal/usecase/member/set_role"
 )
 
 // errStorage stands for a failure of unknown origin, the kind that must not
@@ -24,12 +27,14 @@ func TestMapErrorAssignsCodes(t *testing.T) {
 		err  error
 		want codes.Code
 	}{
-		"missing member":      {domain.ErrMemberNotFound, codes.NotFound},
-		"member who left":     {domain.ErrMemberInactive, codes.FailedPrecondition},
-		"renaming refused":    {domain.ErrCallsignChangeNotAllowed, codes.FailedPrecondition},
-		"callsign taken":      {domain.ErrCallsignTaken, codes.AlreadyExists},
-		"owner untouchable":   {domain.ErrCannotChangeCreator, codes.PermissionDenied},
-		"control not granted": {domain.ErrCannotAssignCreator, codes.PermissionDenied},
+		"missing member":      {repository.ErrMemberNotFound, codes.NotFound},
+		"member who left":     {model.ErrMemberInactive, codes.FailedPrecondition},
+		"renaming refused":    {register.ErrCallsignChangeNotAllowed, codes.FailedPrecondition},
+		"callsign taken":      {repository.ErrCallsignTaken, codes.AlreadyExists},
+		"decision overtaken":  {repository.ErrMemberStateChanged, codes.Aborted},
+		"owner untouchable":   {setrole.ErrCannotChangeCreator, codes.PermissionDenied},
+		"control not granted": {setrole.ErrCannotAssignCreator, codes.PermissionDenied},
+		"owner stays":         {deactivate.ErrCannotDeactivateCreator, codes.PermissionDenied},
 		"unusable callsign":   {model.ErrInvalidCallsign, codes.InvalidArgument},
 		"mixed scripts":       {model.ErrMixedScriptCallsign, codes.InvalidArgument},
 		"unknown role":        {model.ErrInvalidRole, codes.InvalidArgument},
@@ -56,7 +61,7 @@ func TestMapErrorLeavesUnknownFailureUntranslated(t *testing.T) {
 func TestMapErrorRecognisesWrappedFailure(t *testing.T) {
 	t.Parallel()
 
-	wrapped := fmt.Errorf("look up member: %w", domain.ErrMemberNotFound)
+	wrapped := fmt.Errorf("look up member: %w", repository.ErrMemberNotFound)
 
 	mapped := mapError(wrapped)
 

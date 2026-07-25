@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
+	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 )
 
 // errConnectionReset stands in for any failure the translation must not touch.
@@ -19,7 +19,7 @@ var errConnectionReset = errors.New("connection reset")
 func TestTranslateMapsMissingRow(t *testing.T) {
 	t.Parallel()
 
-	require.ErrorIs(t, translate(pgx.ErrNoRows), domain.ErrMemberNotFound)
+	require.ErrorIs(t, translate(pgx.ErrNoRows), repository.ErrMemberNotFound)
 }
 
 func TestTranslateMapsCallsignConflict(t *testing.T) {
@@ -30,7 +30,7 @@ func TestTranslateMapsCallsignConflict(t *testing.T) {
 		ConstraintName: "members_callsign_normalized_key",
 	}
 
-	require.ErrorIs(t, translate(err), domain.ErrCallsignTaken)
+	require.ErrorIs(t, translate(err), repository.ErrCallsignTaken)
 }
 
 func TestTranslateLeavesOtherConstraintAlone(t *testing.T) {

@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
+	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository/mock"
 	setreserved "github.com/reddawnairsoft/identity-service/internal/usecase/member/set_reserved"
 )
@@ -72,7 +72,7 @@ func TestExecuteRefusesMemberWhoLeft(t *testing.T) {
 		setreserved.Request{TelegramID: 42, Reserved: true},
 	)
 
-	require.ErrorIs(t, err, domain.ErrMemberInactive)
+	require.ErrorIs(t, err, model.ErrMemberInactive)
 }
 
 func TestExecutePropagatesMissingMember(t *testing.T) {
@@ -83,12 +83,12 @@ func TestExecutePropagatesMissingMember(t *testing.T) {
 
 	repo.EXPECT().
 		GetByTelegramID(gomock.Any(), int64(42)).
-		Return(model.Member{}, domain.ErrMemberNotFound)
+		Return(model.Member{}, repository.ErrMemberNotFound)
 
 	_, err := setreserved.NewUsecase(repo).Execute(
 		context.Background(),
 		setreserved.Request{TelegramID: 42, Reserved: false},
 	)
 
-	require.ErrorIs(t, err, domain.ErrMemberNotFound)
+	require.ErrorIs(t, err, repository.ErrMemberNotFound)
 }

@@ -2,9 +2,9 @@ package deactivate
 
 import (
 	"context"
+	"errors"
 	"time"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 )
 
@@ -25,7 +25,7 @@ func NewUsecase(members repository.MemberRepository, creatorID int64) *Usecase {
 // reporting a failure would make a repeated command look like a problem.
 func (u *Usecase) Execute(ctx context.Context, req Request) (Response, error) {
 	if req.TelegramID == u.creatorID {
-		return Response{}, domain.ErrCannotChangeCreator
+		return Response{}, ErrCannotDeactivateCreator
 	}
 
 	at := time.Now()
@@ -40,9 +40,29 @@ func (u *Usecase) Execute(ctx context.Context, req Request) (Response, error) {
 	}
 
 	member, err := u.members.Deactivate(ctx, req.TelegramID, at)
+	if errors.Is(err, repository.ErrMemberStateChanged) {
+		return u.settle(ctx, req.TelegramID)
+	}
+
 	if err != nil {
 		return Response{}, err
 	}
 
 	return Response{Member: member}, nil
+}
+
+// settle answers from what is stored after the decision was overtaken. A member
+// who is gone by now is the outcome this act aims at, so it counts as reached;
+// any other state is a genuine clash and is reported as one.
+func (u *Usecase) settle(ctx context.Context, telegramID int64) (Response, error) {
+	existing, err := u.members.GetByTelegramID(ctx, telegramID)
+	if err != nil {
+		return Response{}, err
+	}
+
+	if existing.Active {
+		return Response{}, repository.ErrMemberStateChanged
+	}
+
+	return Response{Member: existing}, nil
 }

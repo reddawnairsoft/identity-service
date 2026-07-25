@@ -12,8 +12,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
+	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository/mock"
 	appgrpc "github.com/reddawnairsoft/identity-service/internal/gateways/grpc"
 	"github.com/reddawnairsoft/identity-service/internal/usecase/member/deactivate"
@@ -34,6 +34,17 @@ const svcCreatorID = 777
 // stay inside the process.
 var errStorage = errors.New("connection refused")
 
+// directTx runs a unit of work against one roster without a database behind it,
+// so that a handler test observes the calls the operation makes rather than the
+// transaction that would carry them.
+type directTx struct {
+	members repository.MemberRepository
+}
+
+func (d directTx) Atomic(_ context.Context, work func(repository.MemberRepository) error) error {
+	return work(d.members)
+}
+
 func newService(repo *mock.MockMemberRepository) *appgrpc.IdentityService {
 	log := slog.New(slog.DiscardHandler)
 
@@ -42,7 +53,7 @@ func newService(repo *mock.MockMemberRepository) *appgrpc.IdentityService {
 		get.NewUsecase(repo),
 		getbycallsign.NewUsecase(repo),
 		list.NewUsecase(repo, svcCreatorID),
-		register.NewUsecase(repo, svcCreatorID),
+		register.NewUsecase(directTx{members: repo}, svcCreatorID),
 		setrole.NewUsecase(repo, svcCreatorID),
 		setreserved.NewUsecase(repo),
 		setcallsign.NewUsecase(repo),
@@ -78,7 +89,7 @@ func TestGetMemberNotFoundMapsToNotFound(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := mock.NewMockMemberRepository(ctrl)
 
-	repo.EXPECT().GetByTelegramID(gomock.Any(), int64(5)).Return(model.Member{}, domain.ErrMemberNotFound)
+	repo.EXPECT().GetByTelegramID(gomock.Any(), int64(5)).Return(model.Member{}, repository.ErrMemberNotFound)
 
 	_, err := newService(repo).GetMember(context.Background(), &identityv1.GetMemberRequest{TelegramId: 5})
 
@@ -150,7 +161,7 @@ func TestRegisterMemberReturnsProto(t *testing.T) {
 
 	repo.EXPECT().
 		GetByTelegramID(gomock.Any(), int64(42)).
-		Return(model.Member{}, domain.ErrMemberNotFound)
+		Return(model.Member{}, repository.ErrMemberNotFound)
 	repo.EXPECT().
 		Upsert(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(model.Member{
@@ -199,10 +210,10 @@ func TestRegisterMemberTakenCallsignMapsToAlreadyExists(t *testing.T) {
 
 	repo.EXPECT().
 		GetByTelegramID(gomock.Any(), int64(42)).
-		Return(model.Member{}, domain.ErrMemberNotFound)
+		Return(model.Member{}, repository.ErrMemberNotFound)
 	repo.EXPECT().
 		Upsert(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(model.Member{}, domain.ErrCallsignTaken)
+		Return(model.Member{}, repository.ErrCallsignTaken)
 
 	_, err := newService(repo).RegisterMember(context.Background(), &identityv1.RegisterMemberRequest{
 		TelegramId: 42,
@@ -339,7 +350,7 @@ func TestSetCallsignTakenMapsToAlreadyExists(t *testing.T) {
 		Return(model.Member{TelegramID: 42, Active: true}, nil)
 	repo.EXPECT().
 		SetCallsign(gomock.Any(), int64(42), gomock.Any(), gomock.Any()).
-		Return(model.Member{}, domain.ErrCallsignTaken)
+		Return(model.Member{}, repository.ErrCallsignTaken)
 
 	_, err := newService(repo).SetCallsign(context.Background(), &identityv1.SetCallsignRequest{
 		TelegramId: 42,
@@ -413,7 +424,7 @@ func TestDeactivateMemberMissingMapsToNotFound(t *testing.T) {
 
 	repo.EXPECT().
 		GetByTelegramID(gomock.Any(), int64(42)).
-		Return(model.Member{}, domain.ErrMemberNotFound)
+		Return(model.Member{}, repository.ErrMemberNotFound)
 
 	_, err := newService(repo).DeactivateMember(context.Background(), &identityv1.DeactivateMemberRequest{
 		TelegramId: 42,

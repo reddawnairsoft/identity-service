@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
 	domainrepo "github.com/reddawnairsoft/identity-service/internal/domain/repository"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/member"
@@ -48,7 +47,7 @@ func TestGetByTelegramIDReturnsMember(t *testing.T) {
 		GetMemberByTelegramID(gomock.Any(), int64(42)).
 		Return(storedMember(), nil)
 
-	got, err := member.NewTestRepository(querier).GetByTelegramID(context.Background(), 42)
+	got, err := member.NewWithQuerier(querier).GetByTelegramID(context.Background(), 42)
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(42), got.TelegramID)
@@ -64,9 +63,9 @@ func TestGetByTelegramIDMapsMissingRow(t *testing.T) {
 		GetMemberByTelegramID(gomock.Any(), int64(42)).
 		Return(sql.Member{}, pgx.ErrNoRows)
 
-	_, err := member.NewTestRepository(querier).GetByTelegramID(context.Background(), 42)
+	_, err := member.NewWithQuerier(querier).GetByTelegramID(context.Background(), 42)
 
-	require.ErrorIs(t, err, domain.ErrMemberNotFound)
+	require.ErrorIs(t, err, domainrepo.ErrMemberNotFound)
 }
 
 func TestGetByCallsignQueriesNormalizedForm(t *testing.T) {
@@ -80,7 +79,7 @@ func TestGetByCallsignQueriesNormalizedForm(t *testing.T) {
 		GetMemberByCallsign(gomock.Any(), &normalized).
 		Return(storedMember(), nil)
 
-	got, err := member.NewTestRepository(querier).GetByCallsign(context.Background(), "бармалей")
+	got, err := member.NewWithQuerier(querier).GetByCallsign(context.Background(), "бармалей")
 
 	require.NoError(t, err)
 	assert.Equal(t, "бармалей", got.Callsign.Normalized())
@@ -97,7 +96,7 @@ func TestListPassesFiltersAndMapsRows(t *testing.T) {
 		})).
 		Return([]sql.Member{storedMember()}, nil)
 
-	got, err := member.NewTestRepository(querier).List(context.Background(), domainrepo.MemberFilter{
+	got, err := member.NewWithQuerier(querier).List(context.Background(), domainrepo.MemberFilter{
 		ExcludeCreator: true,
 		CreatorID:      7,
 	})
@@ -114,7 +113,7 @@ func TestListReturnsEmptySliceWhenNothingMatches(t *testing.T) {
 	querier := mocks.NewMockQuerier(ctrl)
 	querier.EXPECT().ListMembers(gomock.Any(), gomock.Any()).Return(nil, nil)
 
-	got, err := member.NewTestRepository(querier).List(context.Background(), domainrepo.MemberFilter{})
+	got, err := member.NewWithQuerier(querier).List(context.Background(), domainrepo.MemberFilter{})
 
 	require.NoError(t, err)
 	assert.Empty(t, got)
@@ -137,7 +136,7 @@ func TestUpsertWritesBothCallsignFormsAndOneStamp(t *testing.T) {
 		})).
 		Return(storedMember(), nil)
 
-	_, err = member.NewTestRepository(querier).Upsert(context.Background(), model.Member{
+	_, err = member.NewWithQuerier(querier).Upsert(context.Background(), model.Member{
 		TelegramID: 42,
 		Callsign:   callsign,
 		Role:       model.RoleUser,
@@ -158,10 +157,10 @@ func TestUpsertMapsCallsignConflict(t *testing.T) {
 			ConstraintName: "members_callsign_normalized_key",
 		})
 
-	_, err := member.NewTestRepository(querier).
+	_, err := member.NewWithQuerier(querier).
 		Upsert(context.Background(), model.Member{TelegramID: 42}, testAt)
 
-	require.ErrorIs(t, err, domain.ErrCallsignTaken)
+	require.ErrorIs(t, err, domainrepo.ErrCallsignTaken)
 }
 
 func TestSetRolePassesRoleThrough(t *testing.T) {
@@ -176,7 +175,7 @@ func TestSetRolePassesRoleThrough(t *testing.T) {
 		})).
 		Return(storedMember(), nil)
 
-	_, err := member.NewTestRepository(querier).SetRole(context.Background(), 42, model.RoleAdmin, testAt)
+	_, err := member.NewWithQuerier(querier).SetRole(context.Background(), 42, model.RoleAdmin, testAt)
 
 	require.NoError(t, err)
 }
@@ -192,7 +191,7 @@ func TestSetReservedPassesFlag(t *testing.T) {
 		})).
 		Return(storedMember(), nil)
 
-	_, err := member.NewTestRepository(querier).SetReserved(context.Background(), 42, true, testAt)
+	_, err := member.NewWithQuerier(querier).SetReserved(context.Background(), 42, true, testAt)
 
 	require.NoError(t, err)
 }
@@ -213,7 +212,7 @@ func TestSetCallsignWritesBothForms(t *testing.T) {
 		})).
 		Return(storedMember(), nil)
 
-	_, err = member.NewTestRepository(querier).SetCallsign(context.Background(), 42, callsign, testAt)
+	_, err = member.NewWithQuerier(querier).SetCallsign(context.Background(), 42, callsign, testAt)
 
 	require.NoError(t, err)
 }
@@ -230,7 +229,7 @@ func TestUpdateProfilePassesFields(t *testing.T) {
 		})).
 		Return(storedMember(), nil)
 
-	_, err := member.NewTestRepository(querier).UpdateProfile(context.Background(), 42, model.Profile{
+	_, err := member.NewWithQuerier(querier).UpdateProfile(context.Background(), 42, model.Profile{
 		FirstName: "Иван",
 		Username:  "ivan",
 	}, testAt)
@@ -255,14 +254,14 @@ func TestDeactivateClearsBothCallsignColumns(t *testing.T) {
 		})).
 		Return(cleared, nil)
 
-	got, err := member.NewTestRepository(querier).Deactivate(context.Background(), 42, testAt)
+	got, err := member.NewWithQuerier(querier).Deactivate(context.Background(), 42, testAt)
 
 	require.NoError(t, err)
 	assert.True(t, got.Callsign.IsZero())
 	assert.False(t, got.Active)
 }
 
-func TestDeactivateReportsMissingActiveRow(t *testing.T) {
+func TestDeactivateReportsOvertakenDecision(t *testing.T) {
 	t.Parallel()
 
 	ctrl := gomock.NewController(t)
@@ -271,9 +270,48 @@ func TestDeactivateReportsMissingActiveRow(t *testing.T) {
 		DeactivateMember(gomock.Any(), gomock.Any()).
 		Return(sql.Member{}, pgx.ErrNoRows)
 
-	_, err := member.NewTestRepository(querier).Deactivate(context.Background(), 42, testAt)
+	_, err := member.NewWithQuerier(querier).Deactivate(context.Background(), 42, testAt)
 
-	require.ErrorIs(t, err, domain.ErrMemberNotFound)
+	require.ErrorIs(t, err, domainrepo.ErrMemberStateChanged)
+	require.NotErrorIs(t, err, domainrepo.ErrMemberNotFound)
+}
+
+func TestSetCallsignReportsOvertakenDecision(t *testing.T) {
+	t.Parallel()
+
+	callsign, err := model.NewCallsign("Барс")
+	require.NoError(t, err)
+
+	ctrl := gomock.NewController(t)
+	querier := mocks.NewMockQuerier(ctrl)
+	querier.EXPECT().
+		SetCallsign(gomock.Any(), gomock.Any()).
+		Return(sql.Member{}, pgx.ErrNoRows)
+
+	_, err = member.NewWithQuerier(querier).SetCallsign(context.Background(), 42, callsign, testAt)
+
+	require.ErrorIs(t, err, domainrepo.ErrMemberStateChanged)
+	require.NotErrorIs(t, err, domainrepo.ErrMemberNotFound)
+}
+
+func TestGuardedWriteStillMapsCallsignConflict(t *testing.T) {
+	t.Parallel()
+
+	callsign, err := model.NewCallsign("Барс")
+	require.NoError(t, err)
+
+	ctrl := gomock.NewController(t)
+	querier := mocks.NewMockQuerier(ctrl)
+	querier.EXPECT().
+		SetCallsign(gomock.Any(), gomock.Any()).
+		Return(sql.Member{}, &pgconn.PgError{
+			Code:           pgerrcode.UniqueViolation,
+			ConstraintName: "members_callsign_normalized_key",
+		})
+
+	_, err = member.NewWithQuerier(querier).SetCallsign(context.Background(), 42, callsign, testAt)
+
+	require.ErrorIs(t, err, domainrepo.ErrCallsignTaken)
 }
 
 func TestDeactivateAllSparesOwnerAndReturnsCount(t *testing.T) {
@@ -287,7 +325,7 @@ func TestDeactivateAllSparesOwnerAndReturnsCount(t *testing.T) {
 		})).
 		Return(int64(3), nil)
 
-	count, err := member.NewTestRepository(querier).DeactivateAll(context.Background(), 7, testAt)
+	count, err := member.NewWithQuerier(querier).DeactivateAll(context.Background(), 7, testAt)
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), count)

@@ -2,9 +2,9 @@ package set_callsign
 
 import (
 	"context"
+	"errors"
 	"time"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 )
@@ -39,14 +39,34 @@ func (u *Usecase) Execute(ctx context.Context, req Request) (Response, error) {
 		return Response{}, err
 	}
 
-	if !existing.Active {
-		return Response{}, domain.ErrMemberInactive
+	if err := existing.EnsureActive(); err != nil {
+		return Response{}, err
 	}
 
 	member, err := u.members.SetCallsign(ctx, req.TelegramID, callsign, at)
+	if errors.Is(err, repository.ErrMemberStateChanged) {
+		return Response{}, u.explain(ctx, req.TelegramID)
+	}
+
 	if err != nil {
 		return Response{}, err
 	}
 
 	return Response{Member: member}, nil
+}
+
+// explain names what stands in the way after the decision was overtaken. A
+// member who is gone by now holds no call sign at all, which the request cannot
+// overcome by being repeated; anything else is a genuine clash.
+func (u *Usecase) explain(ctx context.Context, telegramID int64) error {
+	existing, err := u.members.GetByTelegramID(ctx, telegramID)
+	if err != nil {
+		return err
+	}
+
+	if err := existing.EnsureActive(); err != nil {
+		return err
+	}
+
+	return repository.ErrMemberStateChanged
 }

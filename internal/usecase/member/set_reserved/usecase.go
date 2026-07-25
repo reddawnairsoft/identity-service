@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 )
 
@@ -28,8 +27,8 @@ func (u *Usecase) Execute(ctx context.Context, req Request) (Response, error) {
 		return Response{}, err
 	}
 
-	if !existing.Active {
-		return Response{}, domain.ErrMemberInactive
+	if err := existing.EnsureActive(); err != nil {
+		return Response{}, err
 	}
 
 	member, err := u.members.SetReserved(ctx, req.TelegramID, req.Reserved, at)

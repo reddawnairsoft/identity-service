@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 )
@@ -14,22 +13,20 @@ import (
 // rooted in trusted configuration, so the identity named there always ends up
 // holding it.
 type Usecase struct {
-	members   repository.MemberRepository
+	tx        repository.TxManager
 	creatorID int64
 }
 
-// NewUsecase builds the registration over the roster, carrying the owner
-// identity taken from trusted configuration.
-func NewUsecase(members repository.MemberRepository, creatorID int64) *Usecase {
-	return &Usecase{members: members, creatorID: creatorID}
+// NewUsecase builds the registration, carrying the owner identity taken from
+// trusted configuration.
+func NewUsecase(tx repository.TxManager, creatorID int64) *Usecase {
+	return &Usecase{tx: tx, creatorID: creatorID}
 }
 
-// Execute stores the registration. An active member keeps the call sign held:
-// registering again refreshes the profile, and a different call sign is refused
-// because renaming is a separate act. Everyone else is written anew, which also
-// brings back whoever had left. A call sign already held elsewhere is rejected
-// by the uniqueness of its comparison form, which is a property of the whole
-// roster and cannot be decided from a single member.
+// Execute stores the registration. Reconciling the owner's level and writing the
+// registration itself are two statements that mean one thing, so they run
+// together or not at all: a failure partway must not leave a level granted
+// against a registration that never landed.
 func (u *Usecase) Execute(ctx context.Context, req Request) (Response, error) {
 	callsign, err := model.NewCallsign(req.Callsign)
 	if err != nil {
@@ -38,9 +35,33 @@ func (u *Usecase) Execute(ctx context.Context, req Request) (Response, error) {
 
 	at := time.Now()
 
-	existing, err := u.members.GetByTelegramID(ctx, req.TelegramID)
-	if err != nil && !errors.Is(err, domain.ErrMemberNotFound) {
+	var stored model.Member
+
+	err = u.tx.Atomic(ctx, func(members repository.MemberRepository) error {
+		var err error
+
+		stored, err = u.apply(ctx, members, req, callsign, at)
+
+		return err
+	})
+	if err != nil {
 		return Response{}, err
+	}
+
+	return Response{Member: stored}, nil
+}
+
+// apply reads the current state and writes what it calls for.
+func (u *Usecase) apply(
+	ctx context.Context,
+	members repository.MemberRepository,
+	req Request,
+	callsign model.Callsign,
+	at time.Time,
+) (model.Member, error) {
+	existing, err := members.GetByTelegramID(ctx, req.TelegramID)
+	if err != nil && !errors.Is(err, repository.ErrMemberNotFound) {
+		return model.Member{}, err
 	}
 
 	known := err == nil
@@ -49,23 +70,25 @@ func (u *Usecase) Execute(ctx context.Context, req Request) (Response, error) {
 	// control. Reconciling it first keeps that true even when the registration
 	// itself is refused further down; a brand-new row gets the level on insert.
 	if known && req.TelegramID == u.creatorID && existing.Role != model.RoleCreator {
-		existing, err = u.members.SetRole(ctx, req.TelegramID, model.RoleCreator, at)
+		existing, err = members.SetRole(ctx, req.TelegramID, model.RoleCreator, at)
 		if err != nil {
-			return Response{}, err
+			return model.Member{}, err
 		}
 	}
 
-	stored, err := u.store(ctx, req, callsign, existing, known, at)
-	if err != nil {
-		return Response{}, err
-	}
-
-	return Response{Member: stored}, nil
+	return u.store(ctx, members, req, callsign, existing, known, at)
 }
 
-// store writes the registration in the form the current state calls for.
+// store writes the registration in the form the current state calls for. An
+// active member keeps the call sign held: registering again refreshes the
+// profile, and a different call sign is refused because renaming is a separate
+// act. Everyone else is written anew, which also brings back whoever had left.
+// A call sign already held elsewhere is rejected by the uniqueness of its
+// comparison form, which is a property of the whole roster and cannot be decided
+// from a single member.
 func (u *Usecase) store(
 	ctx context.Context,
+	members repository.MemberRepository,
 	req Request,
 	callsign model.Callsign,
 	existing model.Member,
@@ -74,17 +97,17 @@ func (u *Usecase) store(
 ) (model.Member, error) {
 	if known && existing.Active {
 		if existing.Callsign.Normalized() != callsign.Normalized() {
-			return model.Member{}, domain.ErrCallsignChangeNotAllowed
+			return model.Member{}, ErrCallsignChangeNotAllowed
 		}
 
-		return u.members.UpdateProfile(ctx, req.TelegramID, model.Profile{
+		return members.UpdateProfile(ctx, req.TelegramID, model.Profile{
 			FirstName: req.FirstName,
 			LastName:  req.LastName,
 			Username:  req.Username,
 		}, at)
 	}
 
-	return u.members.Upsert(ctx, model.Member{
+	return members.Upsert(ctx, model.Member{
 		TelegramID: req.TelegramID,
 		Callsign:   callsign,
 		Role:       u.roleFor(req.TelegramID, existing, known),

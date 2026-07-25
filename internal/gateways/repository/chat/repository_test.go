@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
+	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/chat"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/mocks"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/sql"
@@ -47,7 +47,7 @@ func TestBindStoresChat(t *testing.T) {
 		})).
 		Return(storedChat(), nil)
 
-	got, err := chat.NewTestRepository(querier).Bind(context.Background(), model.Chat{
+	got, err := chat.NewWithQuerier(querier).Bind(context.Background(), model.Chat{
 		TelegramID: -100500,
 		ChatType:   "supergroup",
 		Title:      "Отряд",
@@ -67,9 +67,9 @@ func TestBindMapsSecondChat(t *testing.T) {
 		BindChat(gomock.Any(), gomock.Any()).
 		Return(sql.Chat{}, &pgconn.PgError{Code: pgerrcode.UniqueViolation, ConstraintName: "chats_pkey"})
 
-	_, err := chat.NewTestRepository(querier).Bind(context.Background(), model.Chat{}, testAt)
+	_, err := chat.NewWithQuerier(querier).Bind(context.Background(), model.Chat{}, testAt)
 
-	require.ErrorIs(t, err, domain.ErrChatAlreadyBound)
+	require.ErrorIs(t, err, repository.ErrChatAlreadyBound)
 }
 
 func TestGetBoundReturnsChat(t *testing.T) {
@@ -79,7 +79,7 @@ func TestGetBoundReturnsChat(t *testing.T) {
 	querier := mocks.NewMockQuerier(ctrl)
 	querier.EXPECT().GetBoundChat(gomock.Any()).Return(storedChat(), nil)
 
-	got, err := chat.NewTestRepository(querier).GetBound(context.Background())
+	got, err := chat.NewWithQuerier(querier).GetBound(context.Background())
 
 	require.NoError(t, err)
 	assert.Equal(t, "Отряд", got.Title)
@@ -93,9 +93,9 @@ func TestGetBoundMapsMissingRow(t *testing.T) {
 	querier := mocks.NewMockQuerier(ctrl)
 	querier.EXPECT().GetBoundChat(gomock.Any()).Return(sql.Chat{}, pgx.ErrNoRows)
 
-	_, err := chat.NewTestRepository(querier).GetBound(context.Background())
+	_, err := chat.NewWithQuerier(querier).GetBound(context.Background())
 
-	require.ErrorIs(t, err, domain.ErrChatNotBound)
+	require.ErrorIs(t, err, repository.ErrChatNotBound)
 }
 
 func TestUnbindReturnsCount(t *testing.T) {
@@ -105,7 +105,7 @@ func TestUnbindReturnsCount(t *testing.T) {
 	querier := mocks.NewMockQuerier(ctrl)
 	querier.EXPECT().UnbindChat(gomock.Any()).Return(int64(1), nil)
 
-	count, err := chat.NewTestRepository(querier).Unbind(context.Background())
+	count, err := chat.NewWithQuerier(querier).Unbind(context.Background())
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), count)
@@ -118,7 +118,7 @@ func TestUnbindReportsNothingToRelease(t *testing.T) {
 	querier := mocks.NewMockQuerier(ctrl)
 	querier.EXPECT().UnbindChat(gomock.Any()).Return(int64(0), nil)
 
-	count, err := chat.NewTestRepository(querier).Unbind(context.Background())
+	count, err := chat.NewWithQuerier(querier).Unbind(context.Background())
 
 	require.NoError(t, err)
 	assert.Zero(t, count)
@@ -135,7 +135,7 @@ func TestSetThreadStoresIdentifier(t *testing.T) {
 	querier := mocks.NewMockQuerier(ctrl)
 	querier.EXPECT().SetThread(gomock.Any(), &thread).Return(stored, nil)
 
-	got, err := chat.NewTestRepository(querier).SetThread(context.Background(), 7)
+	got, err := chat.NewWithQuerier(querier).SetThread(context.Background(), 7)
 
 	require.NoError(t, err)
 	require.NotNil(t, got.ThreadID)
@@ -149,9 +149,9 @@ func TestSetThreadMapsMissingBinding(t *testing.T) {
 	querier := mocks.NewMockQuerier(ctrl)
 	querier.EXPECT().SetThread(gomock.Any(), gomock.Any()).Return(sql.Chat{}, pgx.ErrNoRows)
 
-	_, err := chat.NewTestRepository(querier).SetThread(context.Background(), 7)
+	_, err := chat.NewWithQuerier(querier).SetThread(context.Background(), 7)
 
-	require.ErrorIs(t, err, domain.ErrChatNotBound)
+	require.ErrorIs(t, err, repository.ErrChatNotBound)
 }
 
 func TestClearThreadDropsIdentifier(t *testing.T) {
@@ -161,7 +161,7 @@ func TestClearThreadDropsIdentifier(t *testing.T) {
 	querier := mocks.NewMockQuerier(ctrl)
 	querier.EXPECT().ClearThread(gomock.Any()).Return(storedChat(), nil)
 
-	got, err := chat.NewTestRepository(querier).ClearThread(context.Background())
+	got, err := chat.NewWithQuerier(querier).ClearThread(context.Background())
 
 	require.NoError(t, err)
 	assert.Nil(t, got.ThreadID)

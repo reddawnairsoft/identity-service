@@ -23,9 +23,9 @@ func NewRepository(db *pgxpool.Pool) *Repository {
 	return &Repository{queries: sql.New(db)}
 }
 
-// NewTestRepository builds a repository over a prepared query set, which makes
-// the behaviour observable without a database.
-func NewTestRepository(queries sql.Querier) *Repository {
+// NewWithQuerier builds a repository over a given query set, whether that set is
+// bound to a pool, to a single transaction, or to a stand-in used for testing.
+func NewWithQuerier(queries sql.Querier) *Repository {
 	return &Repository{queries: queries}
 }
 

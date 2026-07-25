@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
+	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository/mock"
 	updateprofile "github.com/reddawnairsoft/identity-service/internal/usecase/member/update_profile"
 )
@@ -71,9 +71,9 @@ func TestExecutePropagatesMissingMember(t *testing.T) {
 
 	repo.EXPECT().
 		GetByTelegramID(gomock.Any(), int64(42)).
-		Return(model.Member{}, domain.ErrMemberNotFound)
+		Return(model.Member{}, repository.ErrMemberNotFound)
 
 	_, err := updateprofile.NewUsecase(repo).Execute(context.Background(), request())
 
-	require.ErrorIs(t, err, domain.ErrMemberNotFound)
+	require.ErrorIs(t, err, repository.ErrMemberNotFound)
 }

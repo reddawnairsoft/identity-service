@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
+	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository/mock"
 	"github.com/reddawnairsoft/identity-service/internal/usecase/member/register"
 )
@@ -26,6 +26,19 @@ func request() register.Request {
 	}
 }
 
+// runInTx builds a transaction manager that hands the work the given roster, so
+// that a test observes the same calls the operation makes inside a transaction.
+func runInTx(ctrl *gomock.Controller, repo *mock.MockMemberRepository) *mock.MockTxManager {
+	tx := mock.NewMockTxManager(ctrl)
+	tx.EXPECT().
+		Atomic(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, work func(repository.MemberRepository) error) error {
+			return work(repo)
+		})
+
+	return tx
+}
+
 func TestExecuteRegistersUnknownMemberAsUser(t *testing.T) {
 	t.Parallel()
 
@@ -34,7 +47,7 @@ func TestExecuteRegistersUnknownMemberAsUser(t *testing.T) {
 
 	repo.EXPECT().
 		GetByTelegramID(gomock.Any(), int64(42)).
-		Return(model.Member{}, domain.ErrMemberNotFound)
+		Return(model.Member{}, repository.ErrMemberNotFound)
 	repo.EXPECT().
 		Upsert(gomock.Any(), gomock.Cond(func(member model.Member) bool {
 			return member.TelegramID == 42 &&
@@ -44,7 +57,7 @@ func TestExecuteRegistersUnknownMemberAsUser(t *testing.T) {
 		}), gomock.Any()).
 		Return(model.Member{TelegramID: 42, Role: model.RoleUser, Active: true}, nil)
 
-	resp, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), request())
+	resp, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), request())
 
 	require.NoError(t, err)
 	require.Equal(t, int64(42), resp.Member.TelegramID)
@@ -61,14 +74,14 @@ func TestExecuteGivesUnknownOwnerFullControlOnInsert(t *testing.T) {
 
 	repo.EXPECT().
 		GetByTelegramID(gomock.Any(), int64(creatorID)).
-		Return(model.Member{}, domain.ErrMemberNotFound)
+		Return(model.Member{}, repository.ErrMemberNotFound)
 	repo.EXPECT().
 		Upsert(gomock.Any(), gomock.Cond(func(member model.Member) bool {
 			return member.Role == model.RoleCreator
 		}), gomock.Any()).
 		Return(model.Member{TelegramID: creatorID, Role: model.RoleCreator, Active: true}, nil)
 
-	resp, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), req)
+	resp, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), req)
 
 	require.NoError(t, err)
 	require.Equal(t, model.RoleCreator, resp.Member.Role)
@@ -105,7 +118,7 @@ func TestExecuteLiftsStoredOwnerToFullControlWithOneStamp(t *testing.T) {
 			return model.Member{TelegramID: creatorID, Role: model.RoleCreator, Active: true}, nil
 		})
 
-	resp, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), req)
+	resp, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), req)
 
 	require.NoError(t, err)
 	require.Equal(t, model.RoleCreator, resp.Member.Role)
@@ -134,9 +147,9 @@ func TestExecuteLiftsOwnerEvenWhenRenamingIsRefused(t *testing.T) {
 		SetRole(gomock.Any(), int64(creatorID), model.RoleCreator, gomock.Any()).
 		Return(lifted, nil)
 
-	_, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), req)
+	_, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), req)
 
-	require.ErrorIs(t, err, domain.ErrCallsignChangeNotAllowed)
+	require.ErrorIs(t, err, register.ErrCallsignChangeNotAllowed)
 }
 
 func TestExecuteLiftsOwnerWhoRegistersWithTheSameCallsign(t *testing.T) {
@@ -165,7 +178,7 @@ func TestExecuteLiftsOwnerWhoRegistersWithTheSameCallsign(t *testing.T) {
 		UpdateProfile(gomock.Any(), int64(creatorID), gomock.Any(), gomock.Any()).
 		Return(lifted, nil)
 
-	resp, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), req)
+	resp, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), req)
 
 	require.NoError(t, err)
 	require.Equal(t, model.RoleCreator, resp.Member.Role)
@@ -191,7 +204,7 @@ func TestExecuteLeavesOwnerAloneWhenLevelAlreadyHeld(t *testing.T) {
 		UpdateProfile(gomock.Any(), int64(creatorID), gomock.Any(), gomock.Any()).
 		Return(stored, nil)
 
-	_, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), req)
+	_, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), req)
 
 	require.NoError(t, err)
 }
@@ -210,7 +223,7 @@ func TestExecuteBringsBackMemberWhoLeftWithNewCallsign(t *testing.T) {
 		}), gomock.Any()).
 		Return(model.Member{TelegramID: 42, Role: model.RoleAdmin, Active: true}, nil)
 
-	_, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), request())
+	_, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), request())
 
 	require.NoError(t, err)
 }
@@ -235,7 +248,7 @@ func TestExecuteRefreshesProfileWhenCallsignMatchesInAnyCase(t *testing.T) {
 		}, gomock.Any()).
 		Return(model.Member{TelegramID: 42, Active: true}, nil)
 
-	_, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), request())
+	_, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), request())
 
 	require.NoError(t, err)
 }
@@ -253,21 +266,24 @@ func TestExecuteRefusesRenamingActiveMember(t *testing.T) {
 	}
 	repo.EXPECT().GetByTelegramID(gomock.Any(), int64(42)).Return(stored, nil)
 
-	_, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), request())
+	_, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), request())
 
-	require.ErrorIs(t, err, domain.ErrCallsignChangeNotAllowed)
+	require.ErrorIs(t, err, register.ErrCallsignChangeNotAllowed)
 }
 
 func TestExecuteRejectsUnusableCallsignBeforeReading(t *testing.T) {
 	t.Parallel()
 
 	ctrl := gomock.NewController(t)
-	repo := mock.NewMockMemberRepository(ctrl)
 
 	req := request()
 	req.Callsign = "  "
 
-	_, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), req)
+	// No expectation on the manager: unusable input must be refused before a
+	// transaction is opened, and gomock fails the test if one is opened anyway.
+	tx := mock.NewMockTxManager(ctrl)
+
+	_, err := register.NewUsecase(tx, creatorID).Execute(context.Background(), req)
 
 	require.ErrorIs(t, err, model.ErrInvalidCallsign)
 }
@@ -280,12 +296,12 @@ func TestExecutePropagatesTakenCallsign(t *testing.T) {
 
 	repo.EXPECT().
 		GetByTelegramID(gomock.Any(), int64(42)).
-		Return(model.Member{}, domain.ErrMemberNotFound)
+		Return(model.Member{}, repository.ErrMemberNotFound)
 	repo.EXPECT().
 		Upsert(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(model.Member{}, domain.ErrCallsignTaken)
+		Return(model.Member{}, repository.ErrCallsignTaken)
 
-	_, err := register.NewUsecase(repo, creatorID).Execute(context.Background(), request())
+	_, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), request())
 
-	require.ErrorIs(t, err, domain.ErrCallsignTaken)
+	require.ErrorIs(t, err, repository.ErrCallsignTaken)
 }

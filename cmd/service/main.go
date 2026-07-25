@@ -20,6 +20,7 @@ import (
 	appgrpc "github.com/reddawnairsoft/identity-service/internal/gateways/grpc"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/chat"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/member"
+	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/tx"
 	"github.com/reddawnairsoft/identity-service/internal/pkg/logger"
 	"github.com/reddawnairsoft/identity-service/internal/usecase/member/deactivate"
 	deactivateall "github.com/reddawnairsoft/identity-service/internal/usecase/member/deactivate_all"
@@ -42,6 +43,7 @@ func main() {
 			newDB,
 			newMemberRepository,
 			newChatRepository,
+			newTxManager,
 			newGetMemberUsecase,
 			newGetMemberByCallsignUsecase,
 			newListMembersUsecase,
@@ -131,10 +133,15 @@ func newListMembersUsecase(members repository.MemberRepository, cfg *config.Conf
 	return list.NewUsecase(members, cfg.CreatorID)
 }
 
+// newTxManager binds the unit-of-work port to its PostgreSQL implementation.
+func newTxManager(db *pgxpool.Pool) repository.TxManager {
+	return tx.NewManager(db)
+}
+
 // newRegisterMemberUsecase builds the registration, carrying the owner identity
 // from trusted configuration.
-func newRegisterMemberUsecase(members repository.MemberRepository, cfg *config.Config) *register.Usecase {
-	return register.NewUsecase(members, cfg.CreatorID)
+func newRegisterMemberUsecase(manager repository.TxManager, cfg *config.Config) *register.Usecase {
+	return register.NewUsecase(manager, cfg.CreatorID)
 }
 
 // newSetRoleUsecase builds the level change, carrying the owner identity from

@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 )
@@ -26,7 +25,7 @@ func NewUsecase(members repository.MemberRepository, creatorID int64) *Usecase {
 // the roster. A member who has left holds no level worth changing.
 func (u *Usecase) Execute(ctx context.Context, req Request) (Response, error) {
 	if req.TelegramID == u.creatorID {
-		return Response{}, domain.ErrCannotChangeCreator
+		return Response{}, ErrCannotChangeCreator
 	}
 
 	// A level outside the defined set is a malformed request, not a refusal to
@@ -37,7 +36,7 @@ func (u *Usecase) Execute(ctx context.Context, req Request) (Response, error) {
 	}
 
 	if !req.Role.IsAssignable() {
-		return Response{}, domain.ErrCannotAssignCreator
+		return Response{}, ErrCannotAssignCreator
 	}
 
 	at := time.Now()
@@ -47,8 +46,8 @@ func (u *Usecase) Execute(ctx context.Context, req Request) (Response, error) {
 		return Response{}, err
 	}
 
-	if !existing.Active {
-		return Response{}, domain.ErrMemberInactive
+	if err := existing.EnsureActive(); err != nil {
+		return Response{}, err
 	}
 
 	member, err := u.members.SetRole(ctx, req.TelegramID, req.Role, at)
