@@ -19,6 +19,10 @@ import (
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/sql"
 )
 
+// testAt is the moment every write in these tests is dated with, so that the
+// stamp reaching the query can be compared instead of merely being present.
+var testAt = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+
 func storedChat() sql.Chat {
 	return sql.Chat{
 		ID:         1,
@@ -39,7 +43,7 @@ func TestBindStoresChat(t *testing.T) {
 		BindChat(gomock.Any(), gomock.Cond(func(params sql.BindChatParams) bool {
 			return params.TelegramID == -100500 &&
 				params.ChatType == "supergroup" &&
-				!params.CreatedAt.IsZero()
+				params.CreatedAt.Equal(testAt)
 		})).
 		Return(storedChat(), nil)
 
@@ -47,7 +51,7 @@ func TestBindStoresChat(t *testing.T) {
 		TelegramID: -100500,
 		ChatType:   "supergroup",
 		Title:      "Отряд",
-	})
+	}, testAt)
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(-100500), got.TelegramID)
@@ -63,7 +67,7 @@ func TestBindMapsSecondChat(t *testing.T) {
 		BindChat(gomock.Any(), gomock.Any()).
 		Return(sql.Chat{}, &pgconn.PgError{Code: pgerrcode.UniqueViolation, ConstraintName: "chats_pkey"})
 
-	_, err := chat.NewTestRepository(querier).Bind(context.Background(), model.Chat{})
+	_, err := chat.NewTestRepository(querier).Bind(context.Background(), model.Chat{}, testAt)
 
 	require.ErrorIs(t, err, domain.ErrChatAlreadyBound)
 }

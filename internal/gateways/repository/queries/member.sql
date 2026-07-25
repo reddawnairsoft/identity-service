@@ -48,5 +48,4 @@ WHERE telegram_id = $1 AND active RETURNING *;
 UPDATE members
 SET active = false, callsign = NULL, callsign_normalized = NULL,
     deactivated_at = sqlc.arg('stamped_at'), updated_at = sqlc.arg('stamped_at')
-WHERE active AND (sqlc.arg('exclude_creator')::boolean = false
-                  OR telegram_id <> sqlc.arg('creator_id'));
+WHERE active AND telegram_id <> sqlc.arg('creator_id');

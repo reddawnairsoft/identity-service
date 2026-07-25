@@ -31,12 +31,12 @@ func NewTestRepository(queries sql.Querier) *Repository {
 
 // Bind writes the chat to bind, replacing whatever was stored before and
 // dropping the topic thread, which belonged to the previous chat.
-func (r *Repository) Bind(ctx context.Context, boundChat model.Chat) (model.Chat, error) {
+func (r *Repository) Bind(ctx context.Context, boundChat model.Chat, at time.Time) (model.Chat, error) {
 	row, err := r.queries.BindChat(ctx, sql.BindChatParams{
 		TelegramID: boundChat.TelegramID,
 		ChatType:   boundChat.ChatType,
 		Title:      boundChat.Title,
-		CreatedAt:  time.Now(),
+		CreatedAt:  at,
 	})
 	if err != nil {
 		return model.Chat{}, translate(err)

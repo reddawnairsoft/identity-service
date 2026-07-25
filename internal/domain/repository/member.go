@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
 )
@@ -18,11 +19,12 @@ type MemberFilter struct {
 	CreatorID      int64
 }
 
-// MemberRepository stores the roster.
+// MemberRepository stores the roster. Every write is dated with the moment it
+// belongs to, which is decided above this layer.
 type MemberRepository interface {
 	// Upsert registers a member or reactivates an existing one, leaving role and
 	// reservation as they were.
-	Upsert(ctx context.Context, member model.Member) (model.Member, error)
+	Upsert(ctx context.Context, member model.Member, at time.Time) (model.Member, error)
 	// GetByTelegramID looks a member up by Telegram identity.
 	GetByTelegramID(ctx context.Context, telegramID int64) (model.Member, error)
 	// GetByCallsign looks a member up by the comparison form of a call sign.
@@ -30,16 +32,17 @@ type MemberRepository interface {
 	// List returns the members matching the filter.
 	List(ctx context.Context, filter MemberFilter) ([]model.Member, error)
 	// SetRole changes the access level.
-	SetRole(ctx context.Context, telegramID int64, role model.Role) (model.Member, error)
+	SetRole(ctx context.Context, telegramID int64, role model.Role, at time.Time) (model.Member, error)
 	// SetReserved changes exemption from surveys.
-	SetReserved(ctx context.Context, telegramID int64, reserved bool) (model.Member, error)
+	SetReserved(ctx context.Context, telegramID int64, reserved bool, at time.Time) (model.Member, error)
 	// SetCallsign assigns a new call sign to an active member.
-	SetCallsign(ctx context.Context, telegramID int64, callsign model.Callsign) (model.Member, error)
+	SetCallsign(ctx context.Context, telegramID int64, callsign model.Callsign, at time.Time) (model.Member, error)
 	// UpdateProfile refreshes the fields mirrored from the Telegram account.
-	UpdateProfile(ctx context.Context, telegramID int64, profile model.Profile) (model.Member, error)
+	UpdateProfile(ctx context.Context, telegramID int64, profile model.Profile, at time.Time) (model.Member, error)
 	// Deactivate marks a member as gone and releases the call sign held.
-	Deactivate(ctx context.Context, telegramID int64) (model.Member, error)
-	// DeactivateAll empties the roster, releasing every call sign, and reports how
-	// many members it touched.
-	DeactivateAll(ctx context.Context, excludeCreator bool, creatorID int64) (int64, error)
+	Deactivate(ctx context.Context, telegramID int64, at time.Time) (model.Member, error)
+	// DeactivateAll empties the roster except the owner named in trusted
+	// configuration, releasing every call sign, and reports how many members it
+	// touched.
+	DeactivateAll(ctx context.Context, creatorID int64, at time.Time) (int64, error)
 }

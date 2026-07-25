@@ -5,7 +5,7 @@ go 1.26
 require (
 	github.com/caarlos0/env/v11 v11.4.1
 	github.com/jackc/pgx/v5 v5.10.0
-	github.com/reddawnairsoft/api-proto v0.0.2
+	github.com/reddawnairsoft/api-proto v0.0.3
 	github.com/stretchr/testify v1.11.1
 	go.uber.org/fx v1.24.0
 	go.uber.org/mock v0.6.0

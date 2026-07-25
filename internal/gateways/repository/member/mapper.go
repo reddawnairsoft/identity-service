@@ -55,7 +55,7 @@ func splitCallsign(callsign model.Callsign) callsignColumns {
 
 // toUpsertParams prepares a registration. One timestamp fills both created_at
 // and updated_at, so on insert they cannot drift apart.
-func toUpsertParams(member model.Member, now time.Time) sql.UpsertMemberParams {
+func toUpsertParams(member model.Member, at time.Time) sql.UpsertMemberParams {
 	columns := splitCallsign(member.Callsign)
 
 	return sql.UpsertMemberParams{
@@ -66,7 +66,7 @@ func toUpsertParams(member model.Member, now time.Time) sql.UpsertMemberParams {
 		FirstName:          member.FirstName,
 		LastName:           member.LastName,
 		Username:           member.Username,
-		CreatedAt:          now,
+		CreatedAt:          at,
 	}
 }
 
