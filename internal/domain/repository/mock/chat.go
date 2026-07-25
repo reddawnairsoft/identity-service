@@ -12,6 +12,7 @@ package mock
 import (
 	context "context"
 	reflect "reflect"
+	time "time"
 
 	model "github.com/reddawnairsoft/identity-service/internal/domain/model"
 	gomock "go.uber.org/mock/gomock"
@@ -42,18 +43,18 @@ func (m *MockChatRepository) EXPECT() *MockChatRepositoryMockRecorder {
 }
 
 // Bind mocks base method.
-func (m *MockChatRepository) Bind(ctx context.Context, chat model.Chat) (model.Chat, error) {
+func (m *MockChatRepository) Bind(ctx context.Context, chat model.Chat, at time.Time) (model.Chat, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Bind", ctx, chat)
+	ret := m.ctrl.Call(m, "Bind", ctx, chat, at)
 	ret0, _ := ret[0].(model.Chat)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Bind indicates an expected call of Bind.
-func (mr *MockChatRepositoryMockRecorder) Bind(ctx, chat any) *gomock.Call {
+func (mr *MockChatRepositoryMockRecorder) Bind(ctx, chat, at any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Bind", reflect.TypeOf((*MockChatRepository)(nil).Bind), ctx, chat)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Bind", reflect.TypeOf((*MockChatRepository)(nil).Bind), ctx, chat, at)
 }
 
 // ClearThread mocks base method.

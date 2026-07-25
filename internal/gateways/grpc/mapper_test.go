@@ -8,6 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
+	"github.com/reddawnairsoft/identity-service/internal/usecase/member/register"
+	setrole "github.com/reddawnairsoft/identity-service/internal/usecase/member/set_role"
+	updateprofile "github.com/reddawnairsoft/identity-service/internal/usecase/member/update_profile"
 )
 
 const (
@@ -66,4 +69,66 @@ func TestListRequestFromProtoRejectsUnknownRole(t *testing.T) {
 	_, err := listRequestFromProto(&identityv1.ListMembersRequest{Role: &bad})
 
 	require.Error(t, err)
+}
+
+func TestRegisterRequestFromProtoCarriesEveryField(t *testing.T) {
+	got := registerRequestFromProto(&identityv1.RegisterMemberRequest{
+		TelegramId: 42,
+		Callsign:   "ChillGuy",
+		FirstName:  "Ada",
+		LastName:   "Lovelace",
+		Username:   "ada",
+	})
+
+	require.Equal(t, register.Request{
+		TelegramID: 42,
+		Callsign:   "ChillGuy",
+		FirstName:  "Ada",
+		LastName:   "Lovelace",
+		Username:   "ada",
+	}, got)
+}
+
+func TestSetRoleRequestFromProtoBuildsRole(t *testing.T) {
+	got, err := setRoleRequestFromProto(&identityv1.SetRoleRequest{
+		TelegramId: 42,
+		Role:       identityv1.Role_ROLE_ADMIN,
+	})
+
+	require.NoError(t, err)
+	require.Equal(t, setrole.Request{TelegramID: 42, Role: model.RoleAdmin}, got)
+}
+
+func TestSetRoleRequestFromProtoRejectsUnknownRole(t *testing.T) {
+	_, err := setRoleRequestFromProto(&identityv1.SetRoleRequest{
+		TelegramId: 42,
+		Role:       identityv1.Role_ROLE_UNKNOWN,
+	})
+
+	require.ErrorIs(t, err, model.ErrInvalidRole)
+}
+
+func TestSetRoleRequestFromProtoRejectsRoleOutsideTheSet(t *testing.T) {
+	_, err := setRoleRequestFromProto(&identityv1.SetRoleRequest{
+		TelegramId: 42,
+		Role:       identityv1.Role(99),
+	})
+
+	require.ErrorIs(t, err, model.ErrInvalidRole)
+}
+
+func TestUpdateProfileRequestFromProtoCarriesMirroredFields(t *testing.T) {
+	got := updateProfileRequestFromProto(&identityv1.UpdateProfileRequest{
+		TelegramId: 42,
+		FirstName:  "Ada",
+		LastName:   "Lovelace",
+		Username:   "ada",
+	})
+
+	require.Equal(t, updateprofile.Request{
+		TelegramID: 42,
+		FirstName:  "Ada",
+		LastName:   "Lovelace",
+		Username:   "ada",
+	}, got)
 }

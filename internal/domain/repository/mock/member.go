@@ -12,6 +12,7 @@ package mock
 import (
 	context "context"
 	reflect "reflect"
+	time "time"
 
 	model "github.com/reddawnairsoft/identity-service/internal/domain/model"
 	repository "github.com/reddawnairsoft/identity-service/internal/domain/repository"
@@ -43,33 +44,33 @@ func (m *MockMemberRepository) EXPECT() *MockMemberRepositoryMockRecorder {
 }
 
 // Deactivate mocks base method.
-func (m *MockMemberRepository) Deactivate(ctx context.Context, telegramID int64) (model.Member, error) {
+func (m *MockMemberRepository) Deactivate(ctx context.Context, telegramID int64, at time.Time) (model.Member, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Deactivate", ctx, telegramID)
+	ret := m.ctrl.Call(m, "Deactivate", ctx, telegramID, at)
 	ret0, _ := ret[0].(model.Member)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Deactivate indicates an expected call of Deactivate.
-func (mr *MockMemberRepositoryMockRecorder) Deactivate(ctx, telegramID any) *gomock.Call {
+func (mr *MockMemberRepositoryMockRecorder) Deactivate(ctx, telegramID, at any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Deactivate", reflect.TypeOf((*MockMemberRepository)(nil).Deactivate), ctx, telegramID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Deactivate", reflect.TypeOf((*MockMemberRepository)(nil).Deactivate), ctx, telegramID, at)
 }
 
 // DeactivateAll mocks base method.
-func (m *MockMemberRepository) DeactivateAll(ctx context.Context, excludeCreator bool, creatorID int64) (int64, error) {
+func (m *MockMemberRepository) DeactivateAll(ctx context.Context, creatorID int64, at time.Time) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeactivateAll", ctx, excludeCreator, creatorID)
+	ret := m.ctrl.Call(m, "DeactivateAll", ctx, creatorID, at)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // DeactivateAll indicates an expected call of DeactivateAll.
-func (mr *MockMemberRepositoryMockRecorder) DeactivateAll(ctx, excludeCreator, creatorID any) *gomock.Call {
+func (mr *MockMemberRepositoryMockRecorder) DeactivateAll(ctx, creatorID, at any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeactivateAll", reflect.TypeOf((*MockMemberRepository)(nil).DeactivateAll), ctx, excludeCreator, creatorID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeactivateAll", reflect.TypeOf((*MockMemberRepository)(nil).DeactivateAll), ctx, creatorID, at)
 }
 
 // GetByCallsign mocks base method.
@@ -118,76 +119,76 @@ func (mr *MockMemberRepositoryMockRecorder) List(ctx, filter any) *gomock.Call {
 }
 
 // SetCallsign mocks base method.
-func (m *MockMemberRepository) SetCallsign(ctx context.Context, telegramID int64, callsign model.Callsign) (model.Member, error) {
+func (m *MockMemberRepository) SetCallsign(ctx context.Context, telegramID int64, callsign model.Callsign, at time.Time) (model.Member, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetCallsign", ctx, telegramID, callsign)
+	ret := m.ctrl.Call(m, "SetCallsign", ctx, telegramID, callsign, at)
 	ret0, _ := ret[0].(model.Member)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // SetCallsign indicates an expected call of SetCallsign.
-func (mr *MockMemberRepositoryMockRecorder) SetCallsign(ctx, telegramID, callsign any) *gomock.Call {
+func (mr *MockMemberRepositoryMockRecorder) SetCallsign(ctx, telegramID, callsign, at any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetCallsign", reflect.TypeOf((*MockMemberRepository)(nil).SetCallsign), ctx, telegramID, callsign)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetCallsign", reflect.TypeOf((*MockMemberRepository)(nil).SetCallsign), ctx, telegramID, callsign, at)
 }
 
 // SetReserved mocks base method.
-func (m *MockMemberRepository) SetReserved(ctx context.Context, telegramID int64, reserved bool) (model.Member, error) {
+func (m *MockMemberRepository) SetReserved(ctx context.Context, telegramID int64, reserved bool, at time.Time) (model.Member, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetReserved", ctx, telegramID, reserved)
+	ret := m.ctrl.Call(m, "SetReserved", ctx, telegramID, reserved, at)
 	ret0, _ := ret[0].(model.Member)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // SetReserved indicates an expected call of SetReserved.
-func (mr *MockMemberRepositoryMockRecorder) SetReserved(ctx, telegramID, reserved any) *gomock.Call {
+func (mr *MockMemberRepositoryMockRecorder) SetReserved(ctx, telegramID, reserved, at any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetReserved", reflect.TypeOf((*MockMemberRepository)(nil).SetReserved), ctx, telegramID, reserved)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetReserved", reflect.TypeOf((*MockMemberRepository)(nil).SetReserved), ctx, telegramID, reserved, at)
 }
 
 // SetRole mocks base method.
-func (m *MockMemberRepository) SetRole(ctx context.Context, telegramID int64, role model.Role) (model.Member, error) {
+func (m *MockMemberRepository) SetRole(ctx context.Context, telegramID int64, role model.Role, at time.Time) (model.Member, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetRole", ctx, telegramID, role)
+	ret := m.ctrl.Call(m, "SetRole", ctx, telegramID, role, at)
 	ret0, _ := ret[0].(model.Member)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // SetRole indicates an expected call of SetRole.
-func (mr *MockMemberRepositoryMockRecorder) SetRole(ctx, telegramID, role any) *gomock.Call {
+func (mr *MockMemberRepositoryMockRecorder) SetRole(ctx, telegramID, role, at any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetRole", reflect.TypeOf((*MockMemberRepository)(nil).SetRole), ctx, telegramID, role)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetRole", reflect.TypeOf((*MockMemberRepository)(nil).SetRole), ctx, telegramID, role, at)
 }
 
 // UpdateProfile mocks base method.
-func (m *MockMemberRepository) UpdateProfile(ctx context.Context, telegramID int64, profile model.Profile) (model.Member, error) {
+func (m *MockMemberRepository) UpdateProfile(ctx context.Context, telegramID int64, profile model.Profile, at time.Time) (model.Member, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateProfile", ctx, telegramID, profile)
+	ret := m.ctrl.Call(m, "UpdateProfile", ctx, telegramID, profile, at)
 	ret0, _ := ret[0].(model.Member)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // UpdateProfile indicates an expected call of UpdateProfile.
-func (mr *MockMemberRepositoryMockRecorder) UpdateProfile(ctx, telegramID, profile any) *gomock.Call {
+func (mr *MockMemberRepositoryMockRecorder) UpdateProfile(ctx, telegramID, profile, at any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateProfile", reflect.TypeOf((*MockMemberRepository)(nil).UpdateProfile), ctx, telegramID, profile)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateProfile", reflect.TypeOf((*MockMemberRepository)(nil).UpdateProfile), ctx, telegramID, profile, at)
 }
 
 // Upsert mocks base method.
-func (m *MockMemberRepository) Upsert(ctx context.Context, member model.Member) (model.Member, error) {
+func (m *MockMemberRepository) Upsert(ctx context.Context, member model.Member, at time.Time) (model.Member, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Upsert", ctx, member)
+	ret := m.ctrl.Call(m, "Upsert", ctx, member, at)
 	ret0, _ := ret[0].(model.Member)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Upsert indicates an expected call of Upsert.
-func (mr *MockMemberRepositoryMockRecorder) Upsert(ctx, member any) *gomock.Call {
+func (mr *MockMemberRepositoryMockRecorder) Upsert(ctx, member, at any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Upsert", reflect.TypeOf((*MockMemberRepository)(nil).Upsert), ctx, member)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Upsert", reflect.TypeOf((*MockMemberRepository)(nil).Upsert), ctx, member, at)
 }

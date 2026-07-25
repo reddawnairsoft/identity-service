@@ -70,7 +70,7 @@ func TestToUpsertParamsSplitsCallsign(t *testing.T) {
 func TestToUpsertParamsLeavesReleasedCallsignEmpty(t *testing.T) {
 	t.Parallel()
 
-	params := toUpsertParams(model.Member{TelegramID: 42}, time.Now())
+	params := toUpsertParams(model.Member{TelegramID: 42}, time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC))
 
 	assert.Nil(t, params.Callsign)
 	assert.Nil(t, params.CallsignNormalized)

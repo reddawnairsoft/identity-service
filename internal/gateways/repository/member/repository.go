@@ -23,9 +23,9 @@ func NewRepository(db *pgxpool.Pool) *Repository {
 	return &Repository{queries: sql.New(db)}
 }
 
-// NewTestRepository builds a repository over a prepared query set, which makes
-// the behaviour observable without a database.
-func NewTestRepository(queries sql.Querier) *Repository {
+// NewWithQuerier builds a repository over a given query set, whether that set is
+// bound to a pool, to a single transaction, or to a stand-in used for testing.
+func NewWithQuerier(queries sql.Querier) *Repository {
 	return &Repository{queries: queries}
 }
 
@@ -67,8 +67,8 @@ func (r *Repository) List(ctx context.Context, filter repository.MemberFilter) (
 
 // Upsert registers a member or reactivates one who left, leaving role and
 // reservation as they were.
-func (r *Repository) Upsert(ctx context.Context, member model.Member) (model.Member, error) {
-	row, err := r.queries.UpsertMember(ctx, toUpsertParams(member, time.Now()))
+func (r *Repository) Upsert(ctx context.Context, member model.Member, at time.Time) (model.Member, error) {
+	row, err := r.queries.UpsertMember(ctx, toUpsertParams(member, at))
 	if err != nil {
 		return model.Member{}, translate(err)
 	}
@@ -77,11 +77,16 @@ func (r *Repository) Upsert(ctx context.Context, member model.Member) (model.Mem
 }
 
 // SetRole changes the access level.
-func (r *Repository) SetRole(ctx context.Context, telegramID int64, role model.Role) (model.Member, error) {
+func (r *Repository) SetRole(
+	ctx context.Context,
+	telegramID int64,
+	role model.Role,
+	at time.Time,
+) (model.Member, error) {
 	row, err := r.queries.SetRole(ctx, sql.SetRoleParams{
 		TelegramID: telegramID,
 		Role:       int16(role),
-		UpdatedAt:  time.Now(),
+		UpdatedAt:  at,
 	})
 	if err != nil {
 		return model.Member{}, translate(err)
@@ -91,11 +96,16 @@ func (r *Repository) SetRole(ctx context.Context, telegramID int64, role model.R
 }
 
 // SetReserved changes exemption from surveys.
-func (r *Repository) SetReserved(ctx context.Context, telegramID int64, reserved bool) (model.Member, error) {
+func (r *Repository) SetReserved(
+	ctx context.Context,
+	telegramID int64,
+	reserved bool,
+	at time.Time,
+) (model.Member, error) {
 	row, err := r.queries.SetReserved(ctx, sql.SetReservedParams{
 		TelegramID: telegramID,
 		Reserved:   reserved,
-		UpdatedAt:  time.Now(),
+		UpdatedAt:  at,
 	})
 	if err != nil {
 		return model.Member{}, translate(err)
@@ -110,6 +120,7 @@ func (r *Repository) SetCallsign(
 	ctx context.Context,
 	telegramID int64,
 	callsign model.Callsign,
+	at time.Time,
 ) (model.Member, error) {
 	columns := splitCallsign(callsign)
 
@@ -117,10 +128,10 @@ func (r *Repository) SetCallsign(
 		TelegramID:         telegramID,
 		Callsign:           columns.display,
 		CallsignNormalized: columns.normalized,
-		UpdatedAt:          time.Now(),
+		UpdatedAt:          at,
 	})
 	if err != nil {
-		return model.Member{}, translate(err)
+		return model.Member{}, translateGuardedWrite(err)
 	}
 
 	return toDomain(row), nil
@@ -131,13 +142,14 @@ func (r *Repository) UpdateProfile(
 	ctx context.Context,
 	telegramID int64,
 	profile model.Profile,
+	at time.Time,
 ) (model.Member, error) {
 	row, err := r.queries.UpdateProfile(ctx, sql.UpdateProfileParams{
 		TelegramID: telegramID,
 		FirstName:  profile.FirstName,
 		LastName:   profile.LastName,
 		Username:   profile.Username,
-		UpdatedAt:  time.Now(),
+		UpdatedAt:  at,
 	})
 	if err != nil {
 		return model.Member{}, translate(err)
@@ -147,33 +159,28 @@ func (r *Repository) UpdateProfile(
 }
 
 // Deactivate marks a member as gone and releases the call sign held.
-func (r *Repository) Deactivate(ctx context.Context, telegramID int64) (model.Member, error) {
-	now := time.Now()
-
+func (r *Repository) Deactivate(
+	ctx context.Context,
+	telegramID int64,
+	at time.Time,
+) (model.Member, error) {
 	row, err := r.queries.DeactivateMember(ctx, sql.DeactivateMemberParams{
 		TelegramID:    telegramID,
-		DeactivatedAt: &now,
+		DeactivatedAt: &at,
 	})
 	if err != nil {
-		return model.Member{}, translate(err)
+		return model.Member{}, translateGuardedWrite(err)
 	}
 
 	return toDomain(row), nil
 }
 
 // DeactivateAll empties the roster, releasing every call sign, and reports how
-// many members it touched.
-func (r *Repository) DeactivateAll(
-	ctx context.Context,
-	excludeCreator bool,
-	creatorID int64,
-) (int64, error) {
-	now := time.Now()
-
+// many members it touched. The owner named in trusted configuration is kept.
+func (r *Repository) DeactivateAll(ctx context.Context, creatorID int64, at time.Time) (int64, error) {
 	count, err := r.queries.DeactivateAllMembers(ctx, sql.DeactivateAllMembersParams{
-		StampedAt:      &now,
-		ExcludeCreator: excludeCreator,
-		CreatorID:      creatorID,
+		StampedAt: &at,
+		CreatorID: creatorID,
 	})
 	if err != nil {
 		return 0, translate(err)

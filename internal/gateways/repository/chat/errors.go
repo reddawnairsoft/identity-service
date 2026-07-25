@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
+	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 )
 
 // singletonConstraint guards the invariant that a single row holds the binding.
@@ -18,14 +18,14 @@ const singletonConstraint = "chats_pkey"
 // was broken. Anything unrecognised passes through untouched.
 func translate(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.ErrChatNotBound
+		return repository.ErrChatNotBound
 	}
 
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) &&
 		pgErr.Code == pgerrcode.UniqueViolation &&
 		pgErr.ConstraintName == singletonConstraint {
-		return domain.ErrChatAlreadyBound
+		return repository.ErrChatAlreadyBound
 	}
 
 	return err

@@ -5,6 +5,9 @@ import (
 
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
 	"github.com/reddawnairsoft/identity-service/internal/usecase/member/list"
+	"github.com/reddawnairsoft/identity-service/internal/usecase/member/register"
+	setrole "github.com/reddawnairsoft/identity-service/internal/usecase/member/set_role"
+	updateprofile "github.com/reddawnairsoft/identity-service/internal/usecase/member/update_profile"
 )
 
 // memberToProto renders a member for the wire. Times become Unix epoch seconds;
@@ -63,4 +66,38 @@ func listRequestFromProto(req *identityv1.ListMembersRequest) (list.Request, err
 	}
 
 	return out, nil
+}
+
+// registerRequestFromProto builds a registration from the wire. The raw call
+// sign is carried as given: deriving its forms belongs to the layer that owns
+// the rule, not to this boundary.
+func registerRequestFromProto(req *identityv1.RegisterMemberRequest) register.Request {
+	return register.Request{
+		TelegramID: req.GetTelegramId(),
+		Callsign:   req.GetCallsign(),
+		FirstName:  req.GetFirstName(),
+		LastName:   req.GetLastName(),
+		Username:   req.GetUsername(),
+	}
+}
+
+// setRoleRequestFromProto builds a level change from the wire. A number outside
+// the defined set is rejected here rather than carried further.
+func setRoleRequestFromProto(req *identityv1.SetRoleRequest) (setrole.Request, error) {
+	role, err := model.NewRole(int32(req.GetRole()))
+	if err != nil {
+		return setrole.Request{}, err
+	}
+
+	return setrole.Request{TelegramID: req.GetTelegramId(), Role: role}, nil
+}
+
+// updateProfileRequestFromProto builds a profile refresh from the wire.
+func updateProfileRequestFromProto(req *identityv1.UpdateProfileRequest) updateprofile.Request {
+	return updateprofile.Request{
+		TelegramID: req.GetTelegramId(),
+		FirstName:  req.GetFirstName(),
+		LastName:   req.GetLastName(),
+		Username:   req.GetUsername(),
+	}
 }

@@ -23,20 +23,20 @@ func NewRepository(db *pgxpool.Pool) *Repository {
 	return &Repository{queries: sql.New(db)}
 }
 
-// NewTestRepository builds a repository over a prepared query set, which makes
-// the behaviour observable without a database.
-func NewTestRepository(queries sql.Querier) *Repository {
+// NewWithQuerier builds a repository over a given query set, whether that set is
+// bound to a pool, to a single transaction, or to a stand-in used for testing.
+func NewWithQuerier(queries sql.Querier) *Repository {
 	return &Repository{queries: queries}
 }
 
 // Bind writes the chat to bind, replacing whatever was stored before and
 // dropping the topic thread, which belonged to the previous chat.
-func (r *Repository) Bind(ctx context.Context, boundChat model.Chat) (model.Chat, error) {
+func (r *Repository) Bind(ctx context.Context, boundChat model.Chat, at time.Time) (model.Chat, error) {
 	row, err := r.queries.BindChat(ctx, sql.BindChatParams{
 		TelegramID: boundChat.TelegramID,
 		ChatType:   boundChat.ChatType,
 		Title:      boundChat.Title,
-		CreatedAt:  time.Now(),
+		CreatedAt:  at,
 	})
 	if err != nil {
 		return model.Chat{}, translate(err)

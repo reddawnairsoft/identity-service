@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/reddawnairsoft/identity-service/internal/domain"
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
+	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository/mock"
 	"github.com/reddawnairsoft/identity-service/internal/usecase/member/get"
 )
@@ -32,9 +32,9 @@ func TestUsecaseExecutePropagatesNotFound(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := mock.NewMockMemberRepository(ctrl)
 
-	repo.EXPECT().GetByTelegramID(gomock.Any(), int64(telegramID)).Return(model.Member{}, domain.ErrMemberNotFound)
+	repo.EXPECT().GetByTelegramID(gomock.Any(), int64(telegramID)).Return(model.Member{}, repository.ErrMemberNotFound)
 
 	_, err := get.NewUsecase(repo).Execute(context.Background(), get.Request{TelegramID: telegramID})
 
-	require.ErrorIs(t, err, domain.ErrMemberNotFound)
+	require.ErrorIs(t, err, repository.ErrMemberNotFound)
 }

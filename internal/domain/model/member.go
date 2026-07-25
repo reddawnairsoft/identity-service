@@ -24,6 +24,17 @@ func (m Member) IsQualifiedAt(moment time.Time) bool {
 	return m.QualifiedUntil != nil && m.QualifiedUntil.After(moment)
 }
 
+// EnsureActive refuses whoever has left the roster. Membership is the standing
+// that everything done to a member rests on, so the rule belongs to the member
+// rather than to each act performed on one.
+func (m Member) EnsureActive() error {
+	if !m.Active {
+		return ErrMemberInactive
+	}
+
+	return nil
+}
+
 // Profile is the part of a member mirrored from the Telegram account, which the
 // person changes outside this registry.
 type Profile struct {

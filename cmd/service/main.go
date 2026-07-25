@@ -20,10 +20,18 @@ import (
 	appgrpc "github.com/reddawnairsoft/identity-service/internal/gateways/grpc"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/chat"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/member"
+	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/tx"
 	"github.com/reddawnairsoft/identity-service/internal/pkg/logger"
+	"github.com/reddawnairsoft/identity-service/internal/usecase/member/deactivate"
+	deactivateall "github.com/reddawnairsoft/identity-service/internal/usecase/member/deactivate_all"
 	"github.com/reddawnairsoft/identity-service/internal/usecase/member/get"
 	getbycallsign "github.com/reddawnairsoft/identity-service/internal/usecase/member/get_by_callsign"
 	"github.com/reddawnairsoft/identity-service/internal/usecase/member/list"
+	"github.com/reddawnairsoft/identity-service/internal/usecase/member/register"
+	setcallsign "github.com/reddawnairsoft/identity-service/internal/usecase/member/set_callsign"
+	setreserved "github.com/reddawnairsoft/identity-service/internal/usecase/member/set_reserved"
+	setrole "github.com/reddawnairsoft/identity-service/internal/usecase/member/set_role"
+	updateprofile "github.com/reddawnairsoft/identity-service/internal/usecase/member/update_profile"
 	"github.com/reddawnairsoft/identity-service/pkg/config"
 )
 
@@ -35,9 +43,17 @@ func main() {
 			newDB,
 			newMemberRepository,
 			newChatRepository,
+			newTxManager,
 			newGetMemberUsecase,
 			newGetMemberByCallsignUsecase,
 			newListMembersUsecase,
+			newRegisterMemberUsecase,
+			newSetRoleUsecase,
+			newSetReservedUsecase,
+			newSetCallsignUsecase,
+			newUpdateProfileUsecase,
+			newDeactivateMemberUsecase,
+			newDeactivateAllMembersUsecase,
 			newIdentityService,
 			newGRPCServer,
 		),
@@ -117,14 +133,80 @@ func newListMembersUsecase(members repository.MemberRepository, cfg *config.Conf
 	return list.NewUsecase(members, cfg.CreatorID)
 }
 
-// newIdentityService assembles the gRPC surface over the read usecases.
+// newTxManager binds the unit-of-work port to its PostgreSQL implementation.
+func newTxManager(db *pgxpool.Pool) repository.TxManager {
+	return tx.NewManager(db)
+}
+
+// newRegisterMemberUsecase builds the registration, carrying the owner identity
+// from trusted configuration.
+func newRegisterMemberUsecase(manager repository.TxManager, cfg *config.Config) *register.Usecase {
+	return register.NewUsecase(manager, cfg.CreatorID)
+}
+
+// newSetRoleUsecase builds the level change, carrying the owner identity from
+// trusted configuration.
+func newSetRoleUsecase(members repository.MemberRepository, cfg *config.Config) *setrole.Usecase {
+	return setrole.NewUsecase(members, cfg.CreatorID)
+}
+
+// newSetReservedUsecase builds the exemption change.
+func newSetReservedUsecase(members repository.MemberRepository) *setreserved.Usecase {
+	return setreserved.NewUsecase(members)
+}
+
+// newSetCallsignUsecase builds the renaming.
+func newSetCallsignUsecase(members repository.MemberRepository) *setcallsign.Usecase {
+	return setcallsign.NewUsecase(members)
+}
+
+// newUpdateProfileUsecase builds the profile refresh.
+func newUpdateProfileUsecase(members repository.MemberRepository) *updateprofile.Usecase {
+	return updateprofile.NewUsecase(members)
+}
+
+// newDeactivateMemberUsecase builds the removal, carrying the owner identity
+// from trusted configuration.
+func newDeactivateMemberUsecase(members repository.MemberRepository, cfg *config.Config) *deactivate.Usecase {
+	return deactivate.NewUsecase(members, cfg.CreatorID)
+}
+
+// newDeactivateAllMembersUsecase builds the roster reset, carrying the owner
+// identity from trusted configuration.
+func newDeactivateAllMembersUsecase(
+	members repository.MemberRepository,
+	cfg *config.Config,
+) *deactivateall.Usecase {
+	return deactivateall.NewUsecase(members, cfg.CreatorID)
+}
+
+// newIdentityService assembles the gRPC surface over the roster usecases.
 func newIdentityService(
 	log *slog.Logger,
 	getMember *get.Usecase,
 	getMemberByCallsign *getbycallsign.Usecase,
 	listMembers *list.Usecase,
+	registerMember *register.Usecase,
+	setRole *setrole.Usecase,
+	setReserved *setreserved.Usecase,
+	setCallsign *setcallsign.Usecase,
+	updateProfile *updateprofile.Usecase,
+	deactivateMember *deactivate.Usecase,
+	deactivateAll *deactivateall.Usecase,
 ) *appgrpc.IdentityService {
-	return appgrpc.NewIdentityService(log, getMember, getMemberByCallsign, listMembers)
+	return appgrpc.NewIdentityService(
+		log,
+		getMember,
+		getMemberByCallsign,
+		listMembers,
+		registerMember,
+		setRole,
+		setReserved,
+		setCallsign,
+		updateProfile,
+		deactivateMember,
+		deactivateAll,
+	)
 }
 
 // newGRPCServer builds the server, exposes health and reflection, and binds its

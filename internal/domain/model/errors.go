@@ -9,4 +9,6 @@ var (
 	ErrMixedScriptCallsign = errors.New("callsign mixes several scripts")
 	// ErrInvalidRole reports a number outside the defined access levels.
 	ErrInvalidRole = errors.New("invalid role")
+	// ErrMemberInactive reports an operation that only applies to active members.
+	ErrMemberInactive = errors.New("member is inactive")
 )

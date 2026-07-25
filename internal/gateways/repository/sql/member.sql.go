@@ -14,18 +14,16 @@ const deactivateAllMembers = `-- name: DeactivateAllMembers :execrows
 UPDATE members
 SET active = false, callsign = NULL, callsign_normalized = NULL,
     deactivated_at = $1, updated_at = $1
-WHERE active AND ($2::boolean = false
-                  OR telegram_id <> $3)
+WHERE active AND telegram_id <> $2
 `
 
 type DeactivateAllMembersParams struct {
-	StampedAt      *time.Time
-	ExcludeCreator bool
-	CreatorID      int64
+	StampedAt *time.Time
+	CreatorID int64
 }
 
 func (q *Queries) DeactivateAllMembers(ctx context.Context, arg DeactivateAllMembersParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deactivateAllMembers, arg.StampedAt, arg.ExcludeCreator, arg.CreatorID)
+	result, err := q.db.Exec(ctx, deactivateAllMembers, arg.StampedAt, arg.CreatorID)
 	if err != nil {
 		return 0, err
 	}
