@@ -132,3 +132,13 @@ func TestUpdateProfileRequestFromProtoCarriesMirroredFields(t *testing.T) {
 		Username:   "ada",
 	}, got)
 }
+
+// The role travels as a plain cast in both directions, which holds only while
+// the numbers on the wire and in the roster are the same. This is the place
+// that relies on it, so this is the place that guards it.
+func TestRoleNumbersMatchTheContract(t *testing.T) {
+	require.Equal(t, int(identityv1.Role_ROLE_UNKNOWN), int(model.RoleUnknown))
+	require.Equal(t, int(identityv1.Role_ROLE_USER), int(model.RoleUser))
+	require.Equal(t, int(identityv1.Role_ROLE_ADMIN), int(model.RoleAdmin))
+	require.Equal(t, int(identityv1.Role_ROLE_CREATOR), int(model.RoleCreator))
+}
