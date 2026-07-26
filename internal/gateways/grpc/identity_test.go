@@ -163,7 +163,7 @@ func TestRegisterMemberReturnsProto(t *testing.T) {
 		GetByTelegramID(gomock.Any(), int64(42)).
 		Return(model.Member{}, repository.ErrMemberNotFound)
 	repo.EXPECT().
-		Upsert(gomock.Any(), gomock.Any(), gomock.Any()).
+		Insert(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(model.Member{
 			TelegramID: 42,
 			Callsign:   model.RestoreCallsign("ChillGuy", "chillguy"),
@@ -212,7 +212,7 @@ func TestRegisterMemberTakenCallsignMapsToAlreadyExists(t *testing.T) {
 		GetByTelegramID(gomock.Any(), int64(42)).
 		Return(model.Member{}, repository.ErrMemberNotFound)
 	repo.EXPECT().
-		Upsert(gomock.Any(), gomock.Any(), gomock.Any()).
+		Insert(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(model.Member{}, repository.ErrCallsignTaken)
 
 	_, err := newService(repo).RegisterMember(context.Background(), &identityv1.RegisterMemberRequest{

@@ -45,7 +45,7 @@ func TestToDomainTreatsMissingCallsignAsReleased(t *testing.T) {
 	assert.True(t, got.Callsign.IsZero())
 }
 
-func TestToUpsertParamsSplitsCallsign(t *testing.T) {
+func TestToInsertParamsSplitsCallsign(t *testing.T) {
 	t.Parallel()
 
 	callsign, err := model.NewCallsign("Барс")
@@ -53,7 +53,7 @@ func TestToUpsertParamsSplitsCallsign(t *testing.T) {
 
 	moment := time.Date(2026, 7, 19, 12, 0, 0, 0, time.UTC)
 
-	params := toUpsertParams(model.Member{
+	params := toInsertParams(model.Member{
 		TelegramID: 42,
 		Callsign:   callsign,
 		Role:       model.RoleUser,
@@ -67,10 +67,10 @@ func TestToUpsertParamsSplitsCallsign(t *testing.T) {
 	assert.Equal(t, moment, params.CreatedAt)
 }
 
-func TestToUpsertParamsLeavesReleasedCallsignEmpty(t *testing.T) {
+func TestToInsertParamsLeavesReleasedCallsignEmpty(t *testing.T) {
 	t.Parallel()
 
-	params := toUpsertParams(model.Member{TelegramID: 42}, time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC))
+	params := toInsertParams(model.Member{TelegramID: 42}, time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC))
 
 	assert.Nil(t, params.Callsign)
 	assert.Nil(t, params.CallsignNormalized)
@@ -107,4 +107,29 @@ func TestToListParamsLeavesUnsetFiltersEmpty(t *testing.T) {
 	assert.Nil(t, params.Active)
 	assert.Nil(t, params.Reserved)
 	assert.False(t, params.ExcludeCreator)
+}
+
+func TestToReactivateParamsCarriesCallsignProfileAndStamp(t *testing.T) {
+	t.Parallel()
+
+	moment := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+
+	callsign, err := model.NewCallsign("Барс")
+	require.NoError(t, err)
+
+	params := toReactivateParams(42, callsign, model.Profile{
+		FirstName: "Иван",
+		LastName:  "Петров",
+		Username:  "ivan",
+	}, moment)
+
+	assert.Equal(t, int64(42), params.TelegramID)
+	require.NotNil(t, params.Callsign)
+	require.NotNil(t, params.CallsignNormalized)
+	assert.Equal(t, "Барс", *params.Callsign)
+	assert.Equal(t, "барс", *params.CallsignNormalized)
+	assert.Equal(t, "Иван", params.FirstName)
+	assert.Equal(t, "Петров", params.LastName)
+	assert.Equal(t, "ivan", params.Username)
+	assert.True(t, params.UpdatedAt.Equal(moment))
 }

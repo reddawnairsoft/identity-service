@@ -33,10 +33,27 @@ func TestTranslateMapsCallsignConflict(t *testing.T) {
 	require.ErrorIs(t, translate(err), repository.ErrCallsignTaken)
 }
 
+func TestTranslateMapsIdentityConflict(t *testing.T) {
+	t.Parallel()
+
+	err := &pgconn.PgError{
+		Code:           pgerrcode.UniqueViolation,
+		ConstraintName: "members_pkey",
+	}
+
+	// The row was absent when the decision was made and is there now, which is a
+	// clash rather than a taken call sign.
+	require.ErrorIs(t, translate(err), repository.ErrMemberStateChanged)
+	require.NotErrorIs(t, translate(err), repository.ErrCallsignTaken)
+}
+
 func TestTranslateLeavesOtherConstraintAlone(t *testing.T) {
 	t.Parallel()
 
-	err := &pgconn.PgError{Code: pgerrcode.UniqueViolation, ConstraintName: "members_pkey"}
+	err := &pgconn.PgError{
+		Code:           pgerrcode.UniqueViolation,
+		ConstraintName: "members_some_future_key",
+	}
 
 	assert.Equal(t, error(err), translate(err))
 }

@@ -49,7 +49,7 @@ func TestExecuteRegistersUnknownMemberAsUser(t *testing.T) {
 		GetByTelegramID(gomock.Any(), int64(42)).
 		Return(model.Member{}, repository.ErrMemberNotFound)
 	repo.EXPECT().
-		Upsert(gomock.Any(), gomock.Cond(func(member model.Member) bool {
+		Insert(gomock.Any(), gomock.Cond(func(member model.Member) bool {
 			return member.TelegramID == 42 &&
 				member.Callsign.Display() == "Барс" &&
 				member.Callsign.Normalized() == "барс" &&
@@ -76,7 +76,7 @@ func TestExecuteGivesUnknownOwnerFullControlOnInsert(t *testing.T) {
 		GetByTelegramID(gomock.Any(), int64(creatorID)).
 		Return(model.Member{}, repository.ErrMemberNotFound)
 	repo.EXPECT().
-		Upsert(gomock.Any(), gomock.Cond(func(member model.Member) bool {
+		Insert(gomock.Any(), gomock.Cond(func(member model.Member) bool {
 			return member.Role == model.RoleCreator
 		}), gomock.Any()).
 		Return(model.Member{TelegramID: creatorID, Role: model.RoleCreator, Active: true}, nil)
@@ -109,10 +109,14 @@ func TestExecuteLiftsStoredOwnerToFullControlWithOneStamp(t *testing.T) {
 			return model.Member{TelegramID: creatorID, Role: model.RoleCreator, Active: false}, nil
 		})
 	repo.EXPECT().
-		Upsert(gomock.Any(), gomock.Cond(func(member model.Member) bool {
-			return member.Role == model.RoleCreator
-		}), gomock.Any()).
-		DoAndReturn(func(_ context.Context, _ model.Member, at time.Time) (model.Member, error) {
+		Reactivate(gomock.Any(), int64(creatorID), gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(
+			_ context.Context,
+			_ int64,
+			_ model.Callsign,
+			_ model.Profile,
+			at time.Time,
+		) (model.Member, error) {
 			require.True(t, at.Equal(roleAt))
 
 			return model.Member{TelegramID: creatorID, Role: model.RoleCreator, Active: true}, nil
@@ -124,7 +128,11 @@ func TestExecuteLiftsStoredOwnerToFullControlWithOneStamp(t *testing.T) {
 	require.Equal(t, model.RoleCreator, resp.Member.Role)
 }
 
-func TestExecuteLiftsOwnerEvenWhenRenamingIsRefused(t *testing.T) {
+// The reconciliation is attempted before the call sign is judged, so the refusal
+// below does not depend on the level being wrong. What the transaction does with
+// the attempted write on a failed path is the manager's concern, not this one's:
+// it is discarded.
+func TestExecuteReconcilesOwnerLevelBeforeRefusingRename(t *testing.T) {
 	t.Parallel()
 
 	ctrl := gomock.NewController(t)
@@ -217,15 +225,18 @@ func TestExecuteBringsBackMemberWhoLeftWithNewCallsign(t *testing.T) {
 
 	stored := model.Member{TelegramID: 42, Role: model.RoleAdmin, Active: false}
 	repo.EXPECT().GetByTelegramID(gomock.Any(), int64(42)).Return(stored, nil)
+	// The level is not among the arguments, so returning cannot rewrite it — the
+	// stored RoleAdmin survives because the write has no way to touch it.
 	repo.EXPECT().
-		Upsert(gomock.Any(), gomock.Cond(func(member model.Member) bool {
-			return member.Callsign.Normalized() == "барс" && member.Role == model.RoleAdmin
-		}), gomock.Any()).
+		Reactivate(gomock.Any(), int64(42), gomock.Cond(func(callsign model.Callsign) bool {
+			return callsign.Normalized() == "барс" && callsign.Display() == "Барс"
+		}), model.Profile{FirstName: "Иван", LastName: "Петров", Username: "ivan"}, gomock.Any()).
 		Return(model.Member{TelegramID: 42, Role: model.RoleAdmin, Active: true}, nil)
 
-	_, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), request())
+	resp, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), request())
 
 	require.NoError(t, err)
+	require.Equal(t, model.RoleAdmin, resp.Member.Role)
 }
 
 func TestExecuteRefreshesProfileWhenCallsignMatchesInAnyCase(t *testing.T) {
@@ -298,10 +309,31 @@ func TestExecutePropagatesTakenCallsign(t *testing.T) {
 		GetByTelegramID(gomock.Any(), int64(42)).
 		Return(model.Member{}, repository.ErrMemberNotFound)
 	repo.EXPECT().
-		Upsert(gomock.Any(), gomock.Any(), gomock.Any()).
+		Insert(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(model.Member{}, repository.ErrCallsignTaken)
 
 	_, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), request())
 
 	require.ErrorIs(t, err, repository.ErrCallsignTaken)
+}
+
+func TestExecuteReportsOvertakenDecisionOnIdentityConflict(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	repo := mock.NewMockMemberRepository(ctrl)
+
+	// The read said the member is absent; by the time the insert ran, somebody
+	// had registered the same person. The write is the only place that finds out.
+	repo.EXPECT().
+		GetByTelegramID(gomock.Any(), int64(42)).
+		Return(model.Member{}, repository.ErrMemberNotFound)
+	repo.EXPECT().
+		Insert(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(model.Member{}, repository.ErrMemberStateChanged)
+
+	_, err := register.NewUsecase(runInTx(ctrl, repo), creatorID).Execute(context.Background(), request())
+
+	require.ErrorIs(t, err, repository.ErrMemberStateChanged)
+	require.NotErrorIs(t, err, repository.ErrCallsignTaken)
 }
