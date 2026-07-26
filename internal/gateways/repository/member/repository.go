@@ -65,10 +65,27 @@ func (r *Repository) List(ctx context.Context, filter repository.MemberFilter) (
 	return members, nil
 }
 
-// Upsert registers a member or reactivates one who left, leaving role and
-// reservation as they were.
-func (r *Repository) Upsert(ctx context.Context, member model.Member, at time.Time) (model.Member, error) {
-	row, err := r.queries.UpsertMember(ctx, toUpsertParams(member, at))
+// Insert writes a member who is not on the roster yet.
+func (r *Repository) Insert(ctx context.Context, member model.Member, at time.Time) (model.Member, error) {
+	row, err := r.queries.InsertMember(ctx, toInsertParams(member, at))
+	if err != nil {
+		return model.Member{}, translate(err)
+	}
+
+	return toDomain(row), nil
+}
+
+// Reactivate brings back a member who left. The access level and the exemption
+// are left as they were, because returning restores standing rather than
+// granting it.
+func (r *Repository) Reactivate(
+	ctx context.Context,
+	telegramID int64,
+	callsign model.Callsign,
+	profile model.Profile,
+	at time.Time,
+) (model.Member, error) {
+	row, err := r.queries.ReactivateMember(ctx, toReactivateParams(telegramID, callsign, profile, at))
 	if err != nil {
 		return model.Member{}, translate(err)
 	}

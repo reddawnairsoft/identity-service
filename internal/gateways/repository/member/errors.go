@@ -10,8 +10,13 @@ import (
 	"github.com/reddawnairsoft/identity-service/internal/domain/repository"
 )
 
-// callsignConstraint guards uniqueness of the comparison form of a call sign.
-const callsignConstraint = "members_callsign_normalized_key"
+const (
+	// callsignConstraint guards uniqueness of the comparison form of a call sign.
+	callsignConstraint = "members_callsign_normalized_key"
+	// identityConstraint guards uniqueness of the Telegram identity, one row per
+	// person.
+	identityConstraint = "members_pkey"
+)
 
 // translate turns a storage failure into a domain error. The constraint name
 // carries the meaning: the SQLSTATE class alone does not say which uniqueness
@@ -22,10 +27,15 @@ func translate(err error) error {
 	}
 
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) &&
-		pgErr.Code == pgerrcode.UniqueViolation &&
-		pgErr.ConstraintName == callsignConstraint {
-		return repository.ErrCallsignTaken
+	if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation {
+		switch pgErr.ConstraintName {
+		case callsignConstraint:
+			return repository.ErrCallsignTaken
+		// The row was absent when the decision was made and is there now, so
+		// somebody registered the same person in between.
+		case identityConstraint:
+			return repository.ErrMemberStateChanged
+		}
 	}
 
 	return err

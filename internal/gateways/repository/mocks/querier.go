@@ -146,6 +146,21 @@ func (mr *MockQuerierMockRecorder) GetMemberByTelegramID(ctx, telegramID any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMemberByTelegramID", reflect.TypeOf((*MockQuerier)(nil).GetMemberByTelegramID), ctx, telegramID)
 }
 
+// InsertMember mocks base method.
+func (m *MockQuerier) InsertMember(ctx context.Context, arg sql.InsertMemberParams) (sql.Member, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertMember", ctx, arg)
+	ret0, _ := ret[0].(sql.Member)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// InsertMember indicates an expected call of InsertMember.
+func (mr *MockQuerierMockRecorder) InsertMember(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertMember", reflect.TypeOf((*MockQuerier)(nil).InsertMember), ctx, arg)
+}
+
 // ListMembers mocks base method.
 func (m *MockQuerier) ListMembers(ctx context.Context, arg sql.ListMembersParams) ([]sql.Member, error) {
 	m.ctrl.T.Helper()
@@ -159,6 +174,21 @@ func (m *MockQuerier) ListMembers(ctx context.Context, arg sql.ListMembersParams
 func (mr *MockQuerierMockRecorder) ListMembers(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListMembers", reflect.TypeOf((*MockQuerier)(nil).ListMembers), ctx, arg)
+}
+
+// ReactivateMember mocks base method.
+func (m *MockQuerier) ReactivateMember(ctx context.Context, arg sql.ReactivateMemberParams) (sql.Member, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReactivateMember", ctx, arg)
+	ret0, _ := ret[0].(sql.Member)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReactivateMember indicates an expected call of ReactivateMember.
+func (mr *MockQuerierMockRecorder) ReactivateMember(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReactivateMember", reflect.TypeOf((*MockQuerier)(nil).ReactivateMember), ctx, arg)
 }
 
 // SetCallsign mocks base method.
@@ -249,19 +279,4 @@ func (m *MockQuerier) UpdateProfile(ctx context.Context, arg sql.UpdateProfilePa
 func (mr *MockQuerierMockRecorder) UpdateProfile(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateProfile", reflect.TypeOf((*MockQuerier)(nil).UpdateProfile), ctx, arg)
-}
-
-// UpsertMember mocks base method.
-func (m *MockQuerier) UpsertMember(ctx context.Context, arg sql.UpsertMemberParams) (sql.Member, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpsertMember", ctx, arg)
-	ret0, _ := ret[0].(sql.Member)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// UpsertMember indicates an expected call of UpsertMember.
-func (mr *MockQuerierMockRecorder) UpsertMember(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertMember", reflect.TypeOf((*MockQuerier)(nil).UpsertMember), ctx, arg)
 }

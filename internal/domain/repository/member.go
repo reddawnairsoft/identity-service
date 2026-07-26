@@ -22,9 +22,18 @@ type MemberFilter struct {
 // MemberRepository stores the roster. Every write is dated with the moment it
 // belongs to, which is decided above this layer.
 type MemberRepository interface {
-	// Upsert registers a member or reactivates an existing one, leaving role and
-	// reservation as they were.
-	Upsert(ctx context.Context, member model.Member, at time.Time) (model.Member, error)
+	// Insert writes a member who is not on the roster yet.
+	Insert(ctx context.Context, member model.Member, at time.Time) (model.Member, error)
+	// Reactivate brings back a member who left. It takes only what it writes: the
+	// access level and the exemption are absent because coming back restores
+	// standing rather than granting it, and what is not passed cannot be rewritten.
+	Reactivate(
+		ctx context.Context,
+		telegramID int64,
+		callsign model.Callsign,
+		profile model.Profile,
+		at time.Time,
+	) (model.Member, error)
 	// GetByTelegramID looks a member up by Telegram identity.
 	GetByTelegramID(ctx context.Context, telegramID int64) (model.Member, error)
 	// GetByCallsign looks a member up by the comparison form of a call sign.

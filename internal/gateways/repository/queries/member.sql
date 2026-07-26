@@ -1,10 +1,14 @@
--- name: UpsertMember :one
+-- name: InsertMember :one
 INSERT INTO members (telegram_id, callsign, callsign_normalized, role,
                      first_name, last_name, username, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
-ON CONFLICT (telegram_id) DO UPDATE
-SET callsign = $2, callsign_normalized = $3, first_name = $5, last_name = $6,
-    username = $7, active = true, deactivated_at = NULL, updated_at = $8
+RETURNING *;
+
+-- name: ReactivateMember :one
+UPDATE members
+SET callsign = $2, callsign_normalized = $3, first_name = $4, last_name = $5,
+    username = $6, active = true, deactivated_at = NULL, updated_at = $7
+WHERE telegram_id = $1
 RETURNING *;
 
 -- name: GetMemberByTelegramID :one

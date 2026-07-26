@@ -113,6 +113,54 @@ func (q *Queries) GetMemberByTelegramID(ctx context.Context, telegramID int64) (
 	return i, err
 }
 
+const insertMember = `-- name: InsertMember :one
+INSERT INTO members (telegram_id, callsign, callsign_normalized, role,
+                     first_name, last_name, username, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+RETURNING telegram_id, callsign, callsign_normalized, role, first_name, last_name, username, active, reserved, created_at, updated_at, deactivated_at, qualified_until
+`
+
+type InsertMemberParams struct {
+	TelegramID         int64
+	Callsign           *string
+	CallsignNormalized *string
+	Role               int16
+	FirstName          string
+	LastName           string
+	Username           string
+	CreatedAt          time.Time
+}
+
+func (q *Queries) InsertMember(ctx context.Context, arg InsertMemberParams) (Member, error) {
+	row := q.db.QueryRow(ctx, insertMember,
+		arg.TelegramID,
+		arg.Callsign,
+		arg.CallsignNormalized,
+		arg.Role,
+		arg.FirstName,
+		arg.LastName,
+		arg.Username,
+		arg.CreatedAt,
+	)
+	var i Member
+	err := row.Scan(
+		&i.TelegramID,
+		&i.Callsign,
+		&i.CallsignNormalized,
+		&i.Role,
+		&i.FirstName,
+		&i.LastName,
+		&i.Username,
+		&i.Active,
+		&i.Reserved,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeactivatedAt,
+		&i.QualifiedUntil,
+	)
+	return i, err
+}
+
 const listMembers = `-- name: ListMembers :many
 SELECT telegram_id, callsign, callsign_normalized, role, first_name, last_name, username, active, reserved, created_at, updated_at, deactivated_at, qualified_until FROM members
 WHERE ($1::smallint IS NULL OR role = $1)
@@ -169,6 +217,53 @@ func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]Mem
 		return nil, err
 	}
 	return items, nil
+}
+
+const reactivateMember = `-- name: ReactivateMember :one
+UPDATE members
+SET callsign = $2, callsign_normalized = $3, first_name = $4, last_name = $5,
+    username = $6, active = true, deactivated_at = NULL, updated_at = $7
+WHERE telegram_id = $1
+RETURNING telegram_id, callsign, callsign_normalized, role, first_name, last_name, username, active, reserved, created_at, updated_at, deactivated_at, qualified_until
+`
+
+type ReactivateMemberParams struct {
+	TelegramID         int64
+	Callsign           *string
+	CallsignNormalized *string
+	FirstName          string
+	LastName           string
+	Username           string
+	UpdatedAt          time.Time
+}
+
+func (q *Queries) ReactivateMember(ctx context.Context, arg ReactivateMemberParams) (Member, error) {
+	row := q.db.QueryRow(ctx, reactivateMember,
+		arg.TelegramID,
+		arg.Callsign,
+		arg.CallsignNormalized,
+		arg.FirstName,
+		arg.LastName,
+		arg.Username,
+		arg.UpdatedAt,
+	)
+	var i Member
+	err := row.Scan(
+		&i.TelegramID,
+		&i.Callsign,
+		&i.CallsignNormalized,
+		&i.Role,
+		&i.FirstName,
+		&i.LastName,
+		&i.Username,
+		&i.Active,
+		&i.Reserved,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeactivatedAt,
+		&i.QualifiedUntil,
+	)
+	return i, err
 }
 
 const setCallsign = `-- name: SetCallsign :one
@@ -293,57 +388,6 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (M
 		arg.LastName,
 		arg.Username,
 		arg.UpdatedAt,
-	)
-	var i Member
-	err := row.Scan(
-		&i.TelegramID,
-		&i.Callsign,
-		&i.CallsignNormalized,
-		&i.Role,
-		&i.FirstName,
-		&i.LastName,
-		&i.Username,
-		&i.Active,
-		&i.Reserved,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.DeactivatedAt,
-		&i.QualifiedUntil,
-	)
-	return i, err
-}
-
-const upsertMember = `-- name: UpsertMember :one
-INSERT INTO members (telegram_id, callsign, callsign_normalized, role,
-                     first_name, last_name, username, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
-ON CONFLICT (telegram_id) DO UPDATE
-SET callsign = $2, callsign_normalized = $3, first_name = $5, last_name = $6,
-    username = $7, active = true, deactivated_at = NULL, updated_at = $8
-RETURNING telegram_id, callsign, callsign_normalized, role, first_name, last_name, username, active, reserved, created_at, updated_at, deactivated_at, qualified_until
-`
-
-type UpsertMemberParams struct {
-	TelegramID         int64
-	Callsign           *string
-	CallsignNormalized *string
-	Role               int16
-	FirstName          string
-	LastName           string
-	Username           string
-	CreatedAt          time.Time
-}
-
-func (q *Queries) UpsertMember(ctx context.Context, arg UpsertMemberParams) (Member, error) {
-	row := q.db.QueryRow(ctx, upsertMember,
-		arg.TelegramID,
-		arg.Callsign,
-		arg.CallsignNormalized,
-		arg.Role,
-		arg.FirstName,
-		arg.LastName,
-		arg.Username,
-		arg.CreatedAt,
 	)
 	var i Member
 	err := row.Scan(

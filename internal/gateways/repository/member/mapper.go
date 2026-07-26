@@ -53,12 +53,12 @@ func splitCallsign(callsign model.Callsign) callsignColumns {
 	return callsignColumns{display: &shown, normalized: &compared}
 }
 
-// toUpsertParams prepares a registration. One timestamp fills both created_at
-// and updated_at, so on insert they cannot drift apart.
-func toUpsertParams(member model.Member, at time.Time) sql.UpsertMemberParams {
+// toInsertParams prepares a first registration. One timestamp fills both
+// created_at and updated_at, so on insert they cannot drift apart.
+func toInsertParams(member model.Member, at time.Time) sql.InsertMemberParams {
 	columns := splitCallsign(member.Callsign)
 
-	return sql.UpsertMemberParams{
+	return sql.InsertMemberParams{
 		TelegramID:         member.TelegramID,
 		Callsign:           columns.display,
 		CallsignNormalized: columns.normalized,
@@ -67,6 +67,28 @@ func toUpsertParams(member model.Member, at time.Time) sql.UpsertMemberParams {
 		LastName:           member.LastName,
 		Username:           member.Username,
 		CreatedAt:          at,
+	}
+}
+
+// toReactivateParams prepares a return to the roster. The access level and the
+// exemption are not among the arguments, so the columns holding them cannot be
+// rewritten here.
+func toReactivateParams(
+	telegramID int64,
+	callsign model.Callsign,
+	profile model.Profile,
+	at time.Time,
+) sql.ReactivateMemberParams {
+	columns := splitCallsign(callsign)
+
+	return sql.ReactivateMemberParams{
+		TelegramID:         telegramID,
+		Callsign:           columns.display,
+		CallsignNormalized: columns.normalized,
+		FirstName:          profile.FirstName,
+		LastName:           profile.LastName,
+		Username:           profile.Username,
+		UpdatedAt:          at,
 	}
 }
 

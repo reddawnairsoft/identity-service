@@ -16,14 +16,15 @@ type Querier interface {
 	GetBoundChat(ctx context.Context) (Chat, error)
 	GetMemberByCallsign(ctx context.Context, callsignNormalized *string) (Member, error)
 	GetMemberByTelegramID(ctx context.Context, telegramID int64) (Member, error)
+	InsertMember(ctx context.Context, arg InsertMemberParams) (Member, error)
 	ListMembers(ctx context.Context, arg ListMembersParams) ([]Member, error)
+	ReactivateMember(ctx context.Context, arg ReactivateMemberParams) (Member, error)
 	SetCallsign(ctx context.Context, arg SetCallsignParams) (Member, error)
 	SetReserved(ctx context.Context, arg SetReservedParams) (Member, error)
 	SetRole(ctx context.Context, arg SetRoleParams) (Member, error)
 	SetThread(ctx context.Context, threadID *int64) (Chat, error)
 	UnbindChat(ctx context.Context) (int64, error)
 	UpdateProfile(ctx context.Context, arg UpdateProfileParams) (Member, error)
-	UpsertMember(ctx context.Context, arg UpsertMemberParams) (Member, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -119,7 +119,7 @@ func TestListReturnsEmptySliceWhenNothingMatches(t *testing.T) {
 	assert.Empty(t, got)
 }
 
-func TestUpsertWritesBothCallsignFormsAndOneStamp(t *testing.T) {
+func TestInsertWritesBothCallsignFormsAndOneStamp(t *testing.T) {
 	t.Parallel()
 
 	callsign, err := model.NewCallsign("Барс")
@@ -128,7 +128,7 @@ func TestUpsertWritesBothCallsignFormsAndOneStamp(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	querier := mocks.NewMockQuerier(ctrl)
 	querier.EXPECT().
-		UpsertMember(gomock.Any(), gomock.Cond(func(params sql.UpsertMemberParams) bool {
+		InsertMember(gomock.Any(), gomock.Cond(func(params sql.InsertMemberParams) bool {
 			return params.TelegramID == 42 &&
 				params.Callsign != nil && *params.Callsign == "Барс" &&
 				params.CallsignNormalized != nil && *params.CallsignNormalized == "барс" &&
@@ -136,7 +136,7 @@ func TestUpsertWritesBothCallsignFormsAndOneStamp(t *testing.T) {
 		})).
 		Return(storedMember(), nil)
 
-	_, err = member.NewWithQuerier(querier).Upsert(context.Background(), model.Member{
+	_, err = member.NewWithQuerier(querier).Insert(context.Background(), model.Member{
 		TelegramID: 42,
 		Callsign:   callsign,
 		Role:       model.RoleUser,
@@ -145,20 +145,20 @@ func TestUpsertWritesBothCallsignFormsAndOneStamp(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestUpsertMapsCallsignConflict(t *testing.T) {
+func TestInsertMapsCallsignConflict(t *testing.T) {
 	t.Parallel()
 
 	ctrl := gomock.NewController(t)
 	querier := mocks.NewMockQuerier(ctrl)
 	querier.EXPECT().
-		UpsertMember(gomock.Any(), gomock.Any()).
+		InsertMember(gomock.Any(), gomock.Any()).
 		Return(sql.Member{}, &pgconn.PgError{
 			Code:           pgerrcode.UniqueViolation,
 			ConstraintName: "members_callsign_normalized_key",
 		})
 
 	_, err := member.NewWithQuerier(querier).
-		Upsert(context.Background(), model.Member{TelegramID: 42}, testAt)
+		Insert(context.Background(), model.Member{TelegramID: 42}, testAt)
 
 	require.ErrorIs(t, err, domainrepo.ErrCallsignTaken)
 }
@@ -329,4 +329,64 @@ func TestDeactivateAllSparesOwnerAndReturnsCount(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), count)
+}
+
+func TestReactivateWritesCallsignAndStamp(t *testing.T) {
+	t.Parallel()
+
+	callsign, err := model.NewCallsign("Барс")
+	require.NoError(t, err)
+
+	ctrl := gomock.NewController(t)
+	querier := mocks.NewMockQuerier(ctrl)
+	querier.EXPECT().
+		ReactivateMember(gomock.Any(), gomock.Cond(func(params sql.ReactivateMemberParams) bool {
+			return params.TelegramID == 42 &&
+				params.Callsign != nil && *params.Callsign == "Барс" &&
+				params.CallsignNormalized != nil && *params.CallsignNormalized == "барс" &&
+				params.FirstName == "Иван" && params.Username == "ivan" &&
+				params.UpdatedAt.Equal(testAt)
+		})).
+		Return(storedMember(), nil)
+
+	_, err = member.NewWithQuerier(querier).Reactivate(context.Background(), 42, callsign, model.Profile{
+		FirstName: "Иван",
+		Username:  "ivan",
+	}, testAt)
+
+	require.NoError(t, err)
+}
+
+func TestReactivateReportsMissingRow(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	querier := mocks.NewMockQuerier(ctrl)
+	querier.EXPECT().
+		ReactivateMember(gomock.Any(), gomock.Any()).
+		Return(sql.Member{}, pgx.ErrNoRows)
+
+	_, err := member.NewWithQuerier(querier).
+		Reactivate(context.Background(), 42, model.Callsign{}, model.Profile{}, testAt)
+
+	require.ErrorIs(t, err, domainrepo.ErrMemberNotFound)
+}
+
+func TestInsertReportsOvertakenDecisionOnIdentityConflict(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	querier := mocks.NewMockQuerier(ctrl)
+	querier.EXPECT().
+		InsertMember(gomock.Any(), gomock.Any()).
+		Return(sql.Member{}, &pgconn.PgError{
+			Code:           pgerrcode.UniqueViolation,
+			ConstraintName: "members_pkey",
+		})
+
+	_, err := member.NewWithQuerier(querier).
+		Insert(context.Background(), model.Member{TelegramID: 42}, testAt)
+
+	require.ErrorIs(t, err, domainrepo.ErrMemberStateChanged)
+	require.NotErrorIs(t, err, domainrepo.ErrCallsignTaken)
 }

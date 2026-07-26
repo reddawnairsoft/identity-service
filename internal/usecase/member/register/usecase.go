@@ -67,8 +67,10 @@ func (u *Usecase) apply(
 	known := err == nil
 
 	// A stored row of the identity named in trusted configuration must carry full
-	// control. Reconciling it first keeps that true even when the registration
-	// itself is refused further down; a brand-new row gets the level on insert.
+	// control. Reconciling it before the write means every registration that
+	// succeeds leaves the level correct, whichever form the write takes; a
+	// brand-new row gets the level on insert instead. A registration that is
+	// refused writes nothing at all, this reconciliation included.
 	if known && req.TelegramID == u.creatorID && existing.Role != model.RoleCreator {
 		existing, err = members.SetRole(ctx, req.TelegramID, model.RoleCreator, at)
 		if err != nil {
@@ -100,32 +102,38 @@ func (u *Usecase) store(
 			return model.Member{}, ErrCallsignChangeNotAllowed
 		}
 
-		return members.UpdateProfile(ctx, req.TelegramID, model.Profile{
-			FirstName: req.FirstName,
-			LastName:  req.LastName,
-			Username:  req.Username,
-		}, at)
+		return members.UpdateProfile(ctx, req.TelegramID, profileOf(req), at)
 	}
 
-	return members.Upsert(ctx, model.Member{
+	// A row that exists is brought back, which is how the level and the exemption
+	// it already holds survive; a row that does not exist is written from scratch,
+	// and only there is a level assigned at all.
+	if known {
+		return members.Reactivate(ctx, req.TelegramID, callsign, profileOf(req), at)
+	}
+
+	return members.Insert(ctx, model.Member{
 		TelegramID: req.TelegramID,
 		Callsign:   callsign,
-		Role:       u.roleFor(req.TelegramID, existing, known),
+		Role:       u.roleFor(req.TelegramID),
 		FirstName:  req.FirstName,
 		LastName:   req.LastName,
 		Username:   req.Username,
 	}, at)
 }
 
-// roleFor decides the access level a written row starts from. A row that already
-// exists keeps the level it holds, because a rewrite must neither hand out nor
-// strip access; a brand-new row starts at the base level unless it belongs to
-// the owner named in trusted configuration.
-func (u *Usecase) roleFor(telegramID int64, existing model.Member, known bool) model.Role {
-	if known {
-		return existing.Role
+// profileOf reads the fields mirrored from the Telegram account out of a request.
+func profileOf(req Request) model.Profile {
+	return model.Profile{
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+		Username:  req.Username,
 	}
+}
 
+// roleFor decides the access level a brand-new row starts from: the base level,
+// unless the row belongs to the owner named in trusted configuration.
+func (u *Usecase) roleFor(telegramID int64) model.Role {
 	if telegramID == u.creatorID {
 		return model.RoleCreator
 	}
