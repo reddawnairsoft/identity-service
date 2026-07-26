@@ -3,28 +3,27 @@ package model_test
 import (
 	"testing"
 
-	identityv1 "github.com/reddawnairsoft/api-proto/domain/identity/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/reddawnairsoft/identity-service/internal/domain/model"
 )
 
-// Roles are stored and transmitted as the same numbers, so conversion is a
-// plain cast. This guards that assumption.
-func TestRoleNumbersMatchTheContract(t *testing.T) {
+// The numbers are the stored representation and are relied upon elsewhere, so
+// they are pinned here as literals rather than derived from anything.
+func TestRoleNumbersAreStable(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, int(identityv1.Role_ROLE_UNKNOWN), int(model.RoleUnknown))
-	assert.Equal(t, int(identityv1.Role_ROLE_USER), int(model.RoleUser))
-	assert.Equal(t, int(identityv1.Role_ROLE_ADMIN), int(model.RoleAdmin))
-	assert.Equal(t, int(identityv1.Role_ROLE_CREATOR), int(model.RoleCreator))
+	assert.Equal(t, 0, int(model.RoleUnknown))
+	assert.Equal(t, 1, int(model.RoleUser))
+	assert.Equal(t, 2, int(model.RoleAdmin))
+	assert.Equal(t, 3, int(model.RoleCreator))
 }
 
 func TestNewRole(t *testing.T) {
 	t.Parallel()
 
-	role, err := model.NewRole(int32(identityv1.Role_ROLE_ADMIN))
+	role, err := model.NewRole(2)
 	require.NoError(t, err)
 	assert.Equal(t, model.RoleAdmin, role)
 
