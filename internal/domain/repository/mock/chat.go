@@ -116,3 +116,18 @@ func (mr *MockChatRepositoryMockRecorder) Unbind(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Unbind", reflect.TypeOf((*MockChatRepository)(nil).Unbind), ctx)
 }
+
+// UpdateDetails mocks base method.
+func (m *MockChatRepository) UpdateDetails(ctx context.Context, chatType, title string) (model.Chat, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateDetails", ctx, chatType, title)
+	ret0, _ := ret[0].(model.Chat)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateDetails indicates an expected call of UpdateDetails.
+func (mr *MockChatRepositoryMockRecorder) UpdateDetails(ctx, chatType, title any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateDetails", reflect.TypeOf((*MockChatRepository)(nil).UpdateDetails), ctx, chatType, title)
+}

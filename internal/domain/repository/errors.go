@@ -13,8 +13,6 @@ var (
 	ErrMemberStateChanged = errors.New("member state changed since it was read")
 	// ErrCallsignTaken reports a call sign already held by another member.
 	ErrCallsignTaken = errors.New("callsign is taken")
-	// ErrChatAlreadyBound reports a binding attempt while another chat is bound.
-	ErrChatAlreadyBound = errors.New("chat is already bound")
 	// ErrChatNotBound reports an operation that requires a bound chat.
 	ErrChatNotBound = errors.New("chat is not bound")
 )

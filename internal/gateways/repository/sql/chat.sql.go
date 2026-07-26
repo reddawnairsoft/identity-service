@@ -14,7 +14,8 @@ const bindChat = `-- name: BindChat :one
 INSERT INTO chats (id, telegram_id, chat_type, title, created_at)
 VALUES (1, $1, $2, $3, $4)
 ON CONFLICT (id) DO UPDATE
-SET telegram_id = $1, chat_type = $2, title = $3, active = true, thread_id = NULL
+SET telegram_id = $1, chat_type = $2, title = $3, created_at = $4,
+    active = true, thread_id = NULL
 RETURNING id, telegram_id, chat_type, title, thread_id, active, created_at
 `
 
@@ -112,4 +113,28 @@ func (q *Queries) UnbindChat(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateChatDetails = `-- name: UpdateChatDetails :one
+UPDATE chats SET chat_type = $1, title = $2 WHERE id = 1 RETURNING id, telegram_id, chat_type, title, thread_id, active, created_at
+`
+
+type UpdateChatDetailsParams struct {
+	ChatType string
+	Title    string
+}
+
+func (q *Queries) UpdateChatDetails(ctx context.Context, arg UpdateChatDetailsParams) (Chat, error) {
+	row := q.db.QueryRow(ctx, updateChatDetails, arg.ChatType, arg.Title)
+	var i Chat
+	err := row.Scan(
+		&i.ID,
+		&i.TelegramID,
+		&i.ChatType,
+		&i.Title,
+		&i.ThreadID,
+		&i.Active,
+		&i.CreatedAt,
+	)
+	return i, err
 }

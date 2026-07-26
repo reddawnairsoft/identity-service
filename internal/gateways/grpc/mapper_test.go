@@ -142,3 +142,34 @@ func TestRoleNumbersMatchTheContract(t *testing.T) {
 	require.Equal(t, int(identityv1.Role_ROLE_ADMIN), int(model.RoleAdmin))
 	require.Equal(t, int(identityv1.Role_ROLE_CREATOR), int(model.RoleCreator))
 }
+
+func TestChatToProtoCarriesEveryField(t *testing.T) {
+	thread := int64(7)
+	created := time.Unix(createdEpoch, 0)
+
+	got := chatToProto(model.Chat{
+		TelegramID: -100500,
+		ChatType:   "supergroup",
+		Title:      "Отряд",
+		ThreadID:   &thread,
+		Active:     true,
+		CreatedAt:  created,
+	})
+
+	require.Equal(t, int64(-100500), got.GetTelegramId())
+	require.Equal(t, "supergroup", got.GetChatType())
+	require.Equal(t, "Отряд", got.GetTitle())
+	require.NotNil(t, got.ThreadId)
+	require.Equal(t, int64(7), got.GetThreadId())
+	// The wire message must not alias the domain value: sharing the pointer would
+	// let a later change to one show up in the other.
+	require.NotSame(t, &thread, got.ThreadId)
+	require.Equal(t, createdEpoch, got.GetCreatedAt())
+}
+
+func TestChatToProtoLeavesThreadAbsent(t *testing.T) {
+	got := chatToProto(model.Chat{TelegramID: -100500, CreatedAt: time.Unix(createdEpoch, 0)})
+
+	// Absence must stay absence on the wire: zero would read as a real thread.
+	require.Nil(t, got.ThreadId)
+}

@@ -45,6 +45,21 @@ func (r *Repository) Bind(ctx context.Context, boundChat model.Chat, at time.Tim
 	return toDomain(row), nil
 }
 
+// UpdateDetails refreshes the fields mirrored from the chat itself. The binding
+// and the topic thread are not among the arguments, so neither can be rewritten
+// here.
+func (r *Repository) UpdateDetails(ctx context.Context, chatType, title string) (model.Chat, error) {
+	row, err := r.queries.UpdateChatDetails(ctx, sql.UpdateChatDetailsParams{
+		ChatType: chatType,
+		Title:    title,
+	})
+	if err != nil {
+		return model.Chat{}, translate(err)
+	}
+
+	return toDomain(row), nil
+}
+
 // GetBound returns the currently bound chat.
 func (r *Repository) GetBound(ctx context.Context) (model.Chat, error) {
 	row, err := r.queries.GetBoundChat(ctx)

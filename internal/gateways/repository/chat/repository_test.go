@@ -58,18 +58,22 @@ func TestBindStoresChat(t *testing.T) {
 	assert.True(t, got.Active)
 }
 
-func TestBindMapsSecondChat(t *testing.T) {
+func TestBindLeavesSingletonConflictAlone(t *testing.T) {
 	t.Parallel()
 
 	ctrl := gomock.NewController(t)
 	querier := mocks.NewMockQuerier(ctrl)
+	pgErr := &pgconn.PgError{Code: pgerrcode.UniqueViolation, ConstraintName: "chats_pkey"}
 	querier.EXPECT().
 		BindChat(gomock.Any(), gomock.Any()).
-		Return(sql.Chat{}, &pgconn.PgError{Code: pgerrcode.UniqueViolation, ConstraintName: "chats_pkey"})
+		Return(sql.Chat{}, pgErr)
 
+	// Refusing a second chat is decided above this layer, on the state it read;
+	// the write itself upserts the singleton row and cannot raise this conflict.
+	// Were it ever raised, it would be a fault, not a refusal.
 	_, err := chat.NewWithQuerier(querier).Bind(context.Background(), model.Chat{}, testAt)
 
-	require.ErrorIs(t, err, repository.ErrChatAlreadyBound)
+	require.ErrorIs(t, err, pgErr)
 }
 
 func TestGetBoundReturnsChat(t *testing.T) {
@@ -165,4 +169,36 @@ func TestClearThreadDropsIdentifier(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Nil(t, got.ThreadID)
+}
+
+func TestUpdateDetailsPassesBothFields(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	querier := mocks.NewMockQuerier(ctrl)
+	querier.EXPECT().
+		UpdateChatDetails(gomock.Any(), gomock.Cond(func(params sql.UpdateChatDetailsParams) bool {
+			return params.ChatType == "supergroup" && params.Title == "Новый отряд"
+		})).
+		Return(storedChat(), nil)
+
+	got, err := chat.NewWithQuerier(querier).
+		UpdateDetails(context.Background(), "supergroup", "Новый отряд")
+
+	require.NoError(t, err)
+	assert.Equal(t, int64(-100500), got.TelegramID)
+}
+
+func TestUpdateDetailsMapsMissingBinding(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	querier := mocks.NewMockQuerier(ctrl)
+	querier.EXPECT().
+		UpdateChatDetails(gomock.Any(), gomock.Any()).
+		Return(sql.Chat{}, pgx.ErrNoRows)
+
+	_, err := chat.NewWithQuerier(querier).UpdateDetails(context.Background(), "group", "Отряд")
+
+	require.ErrorIs(t, err, repository.ErrChatNotBound)
 }

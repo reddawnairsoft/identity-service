@@ -266,6 +266,21 @@ func (mr *MockQuerierMockRecorder) UnbindChat(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnbindChat", reflect.TypeOf((*MockQuerier)(nil).UnbindChat), ctx)
 }
 
+// UpdateChatDetails mocks base method.
+func (m *MockQuerier) UpdateChatDetails(ctx context.Context, arg sql.UpdateChatDetailsParams) (sql.Chat, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateChatDetails", ctx, arg)
+	ret0, _ := ret[0].(sql.Chat)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateChatDetails indicates an expected call of UpdateChatDetails.
+func (mr *MockQuerierMockRecorder) UpdateChatDetails(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateChatDetails", reflect.TypeOf((*MockQuerier)(nil).UpdateChatDetails), ctx, arg)
+}
+
 // UpdateProfile mocks base method.
 func (m *MockQuerier) UpdateProfile(ctx context.Context, arg sql.UpdateProfileParams) (sql.Member, error) {
 	m.ctrl.T.Helper()

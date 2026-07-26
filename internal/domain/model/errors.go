@@ -11,4 +11,7 @@ var (
 	ErrInvalidRole = errors.New("invalid role")
 	// ErrMemberInactive reports an operation that only applies to active members.
 	ErrMemberInactive = errors.New("member is inactive")
+	// ErrInvalidThreadID reports a topic thread identifier that cannot belong to
+	// any thread.
+	ErrInvalidThreadID = errors.New("invalid thread id")
 )
