@@ -92,6 +92,26 @@ func setRoleRequestFromProto(req *identityv1.SetRoleRequest) (setrole.Request, e
 	return setrole.Request{TelegramID: req.GetTelegramId(), Role: role}, nil
 }
 
+// chatToProto renders the bound chat for the wire. The topic thread stays absent
+// when none is stored, because zero would read as a real thread. Whether the
+// binding is held is not rendered at all: a released chat is answered with a
+// refusal rather than with a row.
+func chatToProto(chat model.Chat) *identityv1.Chat {
+	out := &identityv1.Chat{
+		TelegramId: chat.TelegramID,
+		ChatType:   chat.ChatType,
+		Title:      chat.Title,
+		CreatedAt:  chat.CreatedAt.Unix(),
+	}
+
+	if chat.ThreadID != nil {
+		thread := *chat.ThreadID
+		out.ThreadId = &thread
+	}
+
+	return out
+}
+
 // updateProfileRequestFromProto builds a profile refresh from the wire.
 func updateProfileRequestFromProto(req *identityv1.UpdateProfileRequest) updateprofile.Request {
 	return updateprofile.Request{

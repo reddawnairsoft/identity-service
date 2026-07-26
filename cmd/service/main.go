@@ -22,6 +22,11 @@ import (
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/member"
 	"github.com/reddawnairsoft/identity-service/internal/gateways/repository/tx"
 	"github.com/reddawnairsoft/identity-service/internal/pkg/logger"
+	"github.com/reddawnairsoft/identity-service/internal/usecase/chat/bind"
+	clearthread "github.com/reddawnairsoft/identity-service/internal/usecase/chat/clear_thread"
+	getbound "github.com/reddawnairsoft/identity-service/internal/usecase/chat/get_bound"
+	setthread "github.com/reddawnairsoft/identity-service/internal/usecase/chat/set_thread"
+	"github.com/reddawnairsoft/identity-service/internal/usecase/chat/unbind"
 	"github.com/reddawnairsoft/identity-service/internal/usecase/member/deactivate"
 	deactivateall "github.com/reddawnairsoft/identity-service/internal/usecase/member/deactivate_all"
 	"github.com/reddawnairsoft/identity-service/internal/usecase/member/get"
@@ -54,14 +59,17 @@ func main() {
 			newUpdateProfileUsecase,
 			newDeactivateMemberUsecase,
 			newDeactivateAllMembersUsecase,
+			newBindChatUsecase,
+			newUnbindChatUsecase,
+			newGetBoundChatUsecase,
+			newSetThreadUsecase,
+			newClearThreadUsecase,
 			newIdentityService,
 			newGRPCServer,
 		),
 		fx.WithLogger(newFxLogger),
 		fx.Invoke(
 			func(*grpc.Server) {},
-			func(repository.MemberRepository) {},
-			func(repository.ChatRepository) {},
 		),
 	).Run()
 }
@@ -180,7 +188,32 @@ func newDeactivateAllMembersUsecase(
 	return deactivateall.NewUsecase(members, cfg.CreatorID)
 }
 
-// newIdentityService assembles the gRPC surface over the roster usecases.
+// newBindChatUsecase builds the binding.
+func newBindChatUsecase(chats repository.ChatRepository) *bind.Usecase {
+	return bind.NewUsecase(chats)
+}
+
+// newUnbindChatUsecase builds the release.
+func newUnbindChatUsecase(chats repository.ChatRepository) *unbind.Usecase {
+	return unbind.NewUsecase(chats)
+}
+
+// newGetBoundChatUsecase builds the lookup of the bound chat.
+func newGetBoundChatUsecase(chats repository.ChatRepository) *getbound.Usecase {
+	return getbound.NewUsecase(chats)
+}
+
+// newSetThreadUsecase builds the thread change.
+func newSetThreadUsecase(chats repository.ChatRepository) *setthread.Usecase {
+	return setthread.NewUsecase(chats)
+}
+
+// newClearThreadUsecase builds the thread reset.
+func newClearThreadUsecase(chats repository.ChatRepository) *clearthread.Usecase {
+	return clearthread.NewUsecase(chats)
+}
+
+// newIdentityService assembles the gRPC surface over the roster and the chat.
 func newIdentityService(
 	log *slog.Logger,
 	getMember *get.Usecase,
@@ -193,6 +226,11 @@ func newIdentityService(
 	updateProfile *updateprofile.Usecase,
 	deactivateMember *deactivate.Usecase,
 	deactivateAll *deactivateall.Usecase,
+	bindChat *bind.Usecase,
+	unbindChat *unbind.Usecase,
+	getBoundChat *getbound.Usecase,
+	setThread *setthread.Usecase,
+	clearThread *clearthread.Usecase,
 ) *appgrpc.IdentityService {
 	return appgrpc.NewIdentityService(
 		log,
@@ -206,6 +244,11 @@ func newIdentityService(
 		updateProfile,
 		deactivateMember,
 		deactivateAll,
+		bindChat,
+		unbindChat,
+		getBoundChat,
+		setThread,
+		clearThread,
 	)
 }
 

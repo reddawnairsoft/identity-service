@@ -22,12 +22,15 @@ func TestTranslateMapsMissingRow(t *testing.T) {
 	require.ErrorIs(t, translate(pgx.ErrNoRows), repository.ErrChatNotBound)
 }
 
-func TestTranslateMapsSecondChat(t *testing.T) {
+func TestTranslateLeavesSingletonConflictAlone(t *testing.T) {
 	t.Parallel()
 
+	// Binding upserts the singleton row, so a primary-key conflict cannot arise
+	// from it. Should one ever appear, it is a fault rather than a refusal and
+	// must not be dressed up as one.
 	err := &pgconn.PgError{Code: pgerrcode.UniqueViolation, ConstraintName: "chats_pkey"}
 
-	require.ErrorIs(t, translate(err), repository.ErrChatAlreadyBound)
+	assert.Equal(t, error(err), translate(err))
 }
 
 func TestTranslateLeavesOtherConstraintAlone(t *testing.T) {

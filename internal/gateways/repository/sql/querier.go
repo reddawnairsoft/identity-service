@@ -24,6 +24,7 @@ type Querier interface {
 	SetRole(ctx context.Context, arg SetRoleParams) (Member, error)
 	SetThread(ctx context.Context, threadID *int64) (Chat, error)
 	UnbindChat(ctx context.Context) (int64, error)
+	UpdateChatDetails(ctx context.Context, arg UpdateChatDetailsParams) (Chat, error)
 	UpdateProfile(ctx context.Context, arg UpdateProfileParams) (Member, error)
 }
 
